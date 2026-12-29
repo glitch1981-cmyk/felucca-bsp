@@ -1,0 +1,15 @@
+name: TR-808 DSP smoke
+on:
+  push:
+    branches:
+      - feature/custom-808-drum-prototype
+  pull_request:
+    branches:
+      - main
+jobs:
+  drum808-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and run isolated DSP smoke test
+        run: sh tests/run_drum808_smoke.sh
