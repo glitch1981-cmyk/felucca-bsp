@@ -13,3 +13,5 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build and run isolated DSP smoke test
         run: sh tests/run_drum808_smoke.sh
+      - name: Build and run FM-1 live adapter test
+        run: sh tests/run_fm1_808_track_test.sh
