@@ -1,0 +1,69 @@
+# FM-1 TR-808 + GRIDS integration audit
+
+Status: source/dependency audit, not an implementation-complete firmware.
+
+Target branch: `feature/custom-808-drum-prototype`
+Base audited: `d0a5fc0df767fee7e0d3deb82b51eb0b3a2b5d45`
+
+## Product boundary
+
+Use Felucca as the application reference and preserve its FM-1 interaction model and general-purpose infrastructure: display and drawing, navigation, buttons/encoders/LEDs, settings and persistence, MIDI/USB, audio output, mixer, master controls and effects.
+
+Do not carry over Felucca's stock sound engines, sequencer, song/song-chain behavior or pattern-bank system. The first instrument stage is one TR-808 track driven by one original Mutable Instruments GRIDS. Do not add MARBLES in this stage. Add tracks 2 and 3 only after the first track is integrated and verified.
+
+## Confirmed source layout
+
+### Current BSP branch
+
+- `boards/fm1/fm1_audio.h`: FM-1 stereo audio DMA contract; signed Q23 samples.
+- `boards/fm1/fm1_input.h`, `fm1_lcd.h`, `fm1_led_anim.h`: hardware input, panel and LED drivers.
+- `chip/`: chip, interrupt, USB, flash, timer and boot support.
+- `examples/hwtest/`: the only complete example application/build recipe currently in this BSP.
+- `dsp/drum808.c/.h`: imported TR-808 DSP prototype.
+- `tests/drum808_smoke.c`: host-side smoke test only; it does not exercise FM-1 audio output.
+
+### Felucca application reference
+
+- `firmware/src/main.c`: boot sequence, fault handling, timer and application startup.
+- `firmware/src/audio.c`: ALNK0 ISR and audio block conversion.
+- `firmware/src/fx.c`: track processing, sends, shared chorus/delay/reverb buses and master mix.
+- `firmware/src/ui.c` plus `ui_*.c`, `gfx.c`, `icons.c`, `panel.c`: UI and navigation.
+- `firmware/src/settings_persist.c`, `storage.c`, `project.c`, `upreset.c`: persistence and storage.
+- `firmware/src/seq.c`, `song_chain.c`, `project.c` pattern/song sections: excluded behavior to remove or replace, not to expose in the product.
+- `firmware/src/eng_*.c`, `engines.c`, `voice.c`: stock sound-engine implementation and engine registry; do not bring the stock engines into the instrument.
+
+Felucca is not a drop-in UI library: `core.h` defines a four-part track model and imports the separate Felucca-Engines interface. The UI and FX sources refer to Felucca's track, song, sequencer and engine state. Preserving the UI therefore requires an application-layer adaptation, not copying selected files into the BSP unchanged.
+
+## Audio facts and constraints
+
+- The BSP FM-1 output is stereo Q23 over ALNK0 DMA.
+- The board's nominal 44.1 kHz setting is physically clocked at 24 MHz / 544, approximately 44,117.647 Hz. It is not an exact 44,100 Hz stream. DSP timing must use the measured/declared hardware rate consistently; do not silently assume exact 44,100 Hz in the output path.
+- TR-808 currently renders floating-point dry/reverb/delay buffers; the application adapter must explicitly mix/scale/limit and convert them to the BSP's Q23 output without clipping or ISR deadline overruns.
+- TR-808 control calls are documented to occur between render blocks. UI/MIDI parameter writes must be synchronized to that boundary.
+- Felucca FX uses shared delay/reverb memory and a dedicated pool. Porting it requires a memory-map and RAM-budget audit against this BSP; copying `fx.c` alone is unsafe.
+- The existing TR-808 smoke test is not evidence of successful audio integration or device playback.
+
+## Implementation order
+
+1. Establish a minimal application target on the BSP that builds and starts safely on FM-1, retaining the existing boot, fault and update paths.
+2. Build a dependency map for Felucca's UI, panel, input, MIDI, settings, storage, mixer and FX modules. Replace references to excluded sequencer/song/pattern/stock-engine state with a small live-instrument state model.
+3. Add a block-safe TR-808 audio adapter: persistent DSP state, all voices, per-voice parameters, stereo pan, mixer levels and sends, float-to-Q23 conversion, clipping protection and overload diagnostics.
+4. Port the original Mutable Instruments GRIDS algorithm and maps with attribution and licence review. Connect its clock/trigger/accent outputs to the TR-808 voices; verify timing and accent behavior independently before full UI wiring.
+5. Reintroduce Felucca UI surfaces and controls against the new live state while retaining the original layout and interaction behavior.
+6. Port mixer and effects in stages, validating RAM, CPU budget and audible output after each stage.
+7. Build and inspect a real `.fwsc`; only then proceed to on-device testing. Do not treat host smoke tests as a firmware milestone.
+
+## Required verification gates
+
+- BSP host tests and TR-808 DSP tests pass.
+- Target application compiles and links for FM-1 with RAM/stack/map reports.
+- Audio render has deterministic nonzero output for each TR-808 voice and no NaN/Inf, overflow or buffer overrun.
+- Trigger, accent, choke, parameter changes and simultaneous voice cases are covered.
+- UI controls reach the DSP state only at safe block boundaries.
+- Mixer levels, pan, sends, each enabled FX path and master output are tested.
+- Real package identity, size and checksum are recorded.
+- Physical-device sound, controls, display and install are marked unverified until actually tested.
+
+## Provenance
+
+The TR-808 prototype imports GPL-3.0-only code and contains third-party attribution in `dsp/drum808.h` and `dsp/DRUM808-NOTICE.md`. Preserve upstream notices and review redistribution obligations before producing a distributable firmware package. GRIDS source provenance and licence must be checked before import.
