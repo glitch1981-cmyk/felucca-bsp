@@ -1838,7 +1838,6 @@ static void d8_render(drum808_t *d, float *dry, float *rev, float *dly, int n)
     int off, l, i;
     for (off = 0; off < n; off += CHUNK) {
         int m = n - off < CHUNK ? n - off : CHUNK;
-        int cb_on = lane_on(d, L_CB);
         if (d8_dry_r)                                 /* the tracks' pans glide over this chunk */
             for (l = 0; l < D8_NUM; l++) {
                 d->pan_dl[l] = x0x_glide_block(&d->pan_lc[l], d->pan_l[l], m);
