@@ -13,6 +13,8 @@ static int32_t float_to_q15(float x, uint16_t gain)
     float y = x * (float)gain * 8.0f; /* Q12 gain * Q15 scale / 4096 */
     if (y >= 2147483520.0f) return INT32_MAX;
     if (y <= -2147483648.0f) return INT32_MIN;
+    /* NaN must never reach a float-to-integer conversion in the audio ISR. */
+    if (!(y >= -2147483648.0f && y <= 2147483520.0f)) return 0;
     return (int32_t)y;
 }
 int fm1_808_audio_mix_q15(fm1_808_track_t *track, int32_t *mix_l, int32_t *mix_r,
