@@ -1695,7 +1695,7 @@ static int voice_active(const drum808_t *d, int l)
  * at full cost: the 808 was the biggest share of the renders that ran over. D8_TAIL_DB=0 keeps
  * 8W8's endings (the reference test). */
 #ifndef D8_TAIL_DB
-#define D8_TAIL_DB 1
+#define D8_TAIL_DB 0
 #endif
 #define D8_TAIL_K 1.0e-3f              /* -60 dB */
 #define D8_TAIL_N 882                  /* 20 ms: the gaps between a clap's bursts are shorter */
@@ -1844,9 +1844,8 @@ static void d8_render(drum808_t *d, float *dry, float *rev, float *dly, int n)
                 d->pan_dl[l] = x0x_glide_block(&d->pan_lc[l], d->pan_l[l], m);
                 d->pan_dr[l] = x0x_glide_block(&d->pan_rc[l], d->pan_r[l], m);
             }
-        /* the shared bank runs only while a metal voice sounds */
-        if (cb_on || lane_on(d, L_CH) || lane_on(d, L_OH) || lane_on(d, L_CY))
-            bank_block(&d->bank, bus, pair, m);   /* Optimist: bank_tick m times, by blocks */
+        /* 8W8: the shared metal bank free-runs, including during silence. */
+        bank_block(&d->bank, bus, pair, m);       /* Optimist: bank_tick m times, by blocks */
         for (l = 0; l < L_NUM; l++) {
             d8_lane_t *ln = &d->lane[l];
             int mm = m, got;
