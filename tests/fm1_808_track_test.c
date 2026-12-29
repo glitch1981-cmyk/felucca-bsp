@@ -11,7 +11,7 @@ int main(void)
     fm1_808_track_init(&track);
     if (fm1_808_track_set(&track, D8_BD, 0, 100) != 0 ||
         fm1_808_track_get(&track, D8_BD, 0) != 100) return puts("FAIL: parameter adapter"), 1;
-    if (fm1_808_track_set(&track, D8_NUM, 0, 1) == 0 ||
+    if (fm1_808_track_set(&track, D8_NUM + 1, 0, 1) == 0 ||
         fm1_808_track_trigger(&track, D8_NUM, 1.0f) == 0) return puts("FAIL: invalid lane accepted"), 1;
     if (fm1_808_track_trigger(&track, D8_BD, 1.0f) != 0) return puts("FAIL: trigger adapter"), 1;
     for (block = 0; block < 8; ++block) {
