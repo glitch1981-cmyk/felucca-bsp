@@ -17,7 +17,7 @@
  *
  * Mono, 44.1 kHz, C99, float, no libm, no allocation. Idle voices cost nothing;
  * the shared metal bank (six Schmitt squares feeding CB, CH, OH and CY) runs
- * only while one of those four is sounding.
+ * continuously, as in 8W8, including during silence.
  *
  * Threading: drum808_trigger / drum808_set are called between render blocks. */
 #pragma once
