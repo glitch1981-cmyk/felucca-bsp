@@ -1,0 +1,25 @@
+name: GRIDS core test
+
+on:
+  push:
+    paths:
+      - "dsp/grids/**"
+      - "dsp/GRIDS-NOTICE.md"
+      - "tests/grids_core_test.c"
+      - "tests/run_grids_core_test.sh"
+      - ".github/workflows/grids-core.yml"
+  pull_request:
+    paths:
+      - "dsp/grids/**"
+      - "dsp/GRIDS-NOTICE.md"
+      - "tests/grids_core_test.c"
+      - "tests/run_grids_core_test.sh"
+      - ".github/workflows/grids-core.yml"
+
+jobs:
+  grids-core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and run GRIDS core regression
+        run: sh tests/run_grids_core_test.sh
