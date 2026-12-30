@@ -212,3 +212,49 @@ Pinned upstream revision: `pichenettes/eurorack` at `f4cfa7697095a28d292bff758be
 - The selected source FX also do not map one-to-one onto the agreed global FX labels: their reverbs are source-specific send algorithms, their delays use host-tempo divisions and a slewed delay line, and their distortion stages are per-voice plus master. The final routing/API spec must state whether these are preserved as engine-native processing or unified into the global buses. This decision affects memory, UI and sound behavior.
 
 **Phase 2 remains В работе.** Exact target feasibility cannot be declared until the source feature map and memory strategy are reconciled and tested.
+
+
+### Upstream revisions pinned for reproducible audit
+
+The following upstream branch heads were resolved on 2026-12-30. Treat these as the audit baselines; do not build from a moving `main`/HEAD reference.
+
+- 8W8: `athousanddetails/schwung-8W8` — `1dbef27e13a6c63cb1fc078dd9b4d86172237c51`
+- 9W9: `athousanddetails/schwung-9W9` — `a9e030d9bad46e3e53aafce92c7104b8e7bba47f`
+- Open303: `RobinSchmidt/Open303` — `313bf0d9ade7c1dcb6b3a74f5ea1780a29d70074`
+
+These are the observed branch heads during this audit; if any source is updated or a different revision is selected, update the pin and re-run the source inventory before porting.
+
+### 9W9 bundled sample asset inventory
+
+The 9W9 repository tree contains these separate WAV files:
+
+- `src/samples/hh.wav` — 65,536 bytes
+- `src/samples/ride.wav` — 94,042 bytes
+- `src/samples/crash.wav` — 86,644 bytes
+
+Total bundled WAV size: 246,222 bytes. These are separate from the engine source license. No independent sample license/provenance statement was identified in the inspected README/NOTICE, so sample rights remain unresolved. Do not package them into the instrument firmware until clarified.
+
+### Open303 source feature map — initial
+
+- Open303's `License.txt` states MIT and requires the copyright/license notice to be included in copies or substantial portions.
+- The core `Open303` voice exposes saw↔square waveform blend, tuning, cutoff, resonance, filter-envelope modulation, normal/accent decay and attack behavior, accent, output level, amplitude envelope sustain/decay/release, slide time and pitch bend.
+- Additional source controls include pre-filter HPF, feedback-loop HPF, post-filter HPF, square phase shift, and square-wave tanh-shaper drive/offset. These are part of the selected source's DSP API and must be accounted for rather than silently discarded.
+- The source sets oscillator and main filter processing at **4× sample rate** in `setSampleRate`; the input/output path includes anti-alias filtering and additional pre/post shaping. Preserve the oversampling/filter order unless a measured target limitation forces an explicitly documented change.
+- The Open303 class includes an `AcidSequencer` (16 patterns, OFF/KEY_SYNC/HOST_SYNC, step length, note/octave/accent/slide/gate, key permissibility). The agreed product topology assigns generation to the single shared Marbles engine, not to two additional Open303 sequencers. Therefore the Open303 voice wrapper should keep its internal sequencer OFF and feed its note/gate/accent/slide events from Marbles. This is an explicit architecture exception; do not accidentally run both sequencers.
+- Each 303 must have independent voice DSP/envelope/filter/oscillator state. The shared Marbles engine must not imply shared Open303 voice state.
+- Full transitive license inventory of Open303's included DSP dependencies and any bundled third-party components is still required before the port.
+
+### Source feature conflict to resolve before implementation
+
+The selected source engines are not merely bare voice oscillators:
+- 8W8 exposes its own per-voice and master distortion, per-voice Reverb/Delay sends, Reverb and Delay buses, and a master compressor/glue stage.
+- 9W9 exposes per-voice distortion, per-voice sends, Reverb/Delay buses, master distortion and `master_comp`.
+- Open303 has additional DSP parameters beyond the conventional 303 panel.
+
+The product's earlier fixed FX scope named Reverb Room/Plate, clocked Delay, and Overdrive/Saturation, and explicitly excluded a separate compressor collection. At the same time, the user requires all selected-source functions to be accounted for. Before coding, the architecture must explicitly distinguish:
+1. source-native controls that remain in each engine;
+2. shared global effects/routing;
+3. source functions deliberately excluded by an agreed architecture exception (Open303's internal AcidSequencer is already such an exception).
+
+Do not silently strip the engine-native FX or silently add a global compressor. The current plan records this as an unresolved decision because it changes the UI, memory footprint and audio behavior.
+
