@@ -181,7 +181,17 @@ static float d8_exp2_cr(float x)
         return 0.0f;
     if (!(b.u & 0x80000000u) && (b.u & 0x7fffffffu) > 0x42fe0000u)
         x = 127.0f;
-    n = fm_floorf(x + 0.5f);
+    /* Round x to nearest integer, ties upward, without float addition.
+     * The target's soft-float runtime does not provide __addsf3. x is now
+     * clamped to [-126, 127], so the integer conversion is exact and safe. */
+    {
+        int32_t ni = (int32_t)fm_floorf(x);
+        fm_bits_t frac;
+        frac.f = x - (float)ni;
+        if ((frac.u & 0x7fffffffu) >= 0x3f000000u)
+            ni++;
+        n = (float)ni;
+    }
     f = x - n;                                    /* exact */
     r = ff_tprod(f, k_ln2.hi);
     r.lo += f * k_ln2.lo;
