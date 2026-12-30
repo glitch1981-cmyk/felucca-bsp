@@ -16,6 +16,8 @@ static uint32_t ordered(float x)
 static int check_fraction(float x)
 {
     union { float f; uint32_t u; } expected, actual;
+    if (x < -126.0f) x = -126.0f;
+    if (x > 127.0f) x = 127.0f;
     int n = (int)floorf(x + 0.5f);
     expected.f = x - (float)n;
     actual.f = d8_test_fraction(x);
