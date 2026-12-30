@@ -1,0 +1,94 @@
+name: Felucca FM-1 808 + GRIDS build
+
+on:
+  push:
+    branches:
+      - feature/custom-808-drum-prototype
+    paths:
+      - "dsp/**"
+      - "integration/felucca/**"
+      - ".github/workflows/felucca-808-grids-build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: felucca-808-grids-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  fm1-build-and-host-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - name: Check out BSP branch and integration scripts
+        uses: actions/checkout@v4
+
+      - name: Check out pinned Felucca application source
+        uses: actions/checkout@v4
+        with:
+          repository: glitch1981-cmyk/felucca
+          ref: c1b23398b988dbd0624bc100eff634a18b76fb64
+          path: app
+
+      - name: Replace BSP submodule with this working branch
+        uses: actions/checkout@v4
+        with:
+          repository: glitch1981-cmyk/felucca-bsp
+          ref: ${{ github.sha }}
+          path: app/firmware/bsp
+
+      - name: Check out pinned Felucca engines
+        uses: actions/checkout@v4
+        with:
+          repository: hugelton/Felucca-Engines
+          ref: 9a304aac5b2c29b14f38b8c7777f2dea5531bb92
+          path: app/firmware/engines
+
+      - name: Apply BSP-owned 8W8 and GRIDS audio integration
+        run: python3 integration/felucca/apply_808_grids.py app
+
+      - name: Run standalone 808 and 808+GRIDS host regressions
+        run: |
+          sh tests/run_fm1_808_track_test.sh
+          sh tests/run_fm1_808_audio_test.sh
+          sh tests/run_grids_core_test.sh
+          sh tests/run_fm1_808_grids_test.sh
+
+      - name: Install host dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential clang gcc g++ make python3 python3-pip xz-utils curl git
+          python3 -m pip install --user --break-system-packages Pillow fonttools
+
+      - name: Install JieLi toolchain
+        working-directory: app
+        run: |
+          sh tools/get_toolchain.sh "$HOME/.jieli"
+          echo "JIELI_TOOLCHAIN=$HOME/.jieli/toolchain" >> "$GITHUB_ENV"
+
+      - name: Fetch pinned AC79 SDK
+        run: |
+          git clone --depth 1 --branch AC79NN_SDK_V1.2.1_2023-12-13 \
+            https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK.git "$HOME/fw-AC79_AIoT_SDK"
+          echo "AC79_SDK=$HOME/fw-AC79_AIoT_SDK" >> "$GITHUB_ENV"
+
+      - name: Build integrated FM-1 firmware package
+        working-directory: app
+        run: ./build.sh
+
+      - name: Run Felucca host regression suite
+        working-directory: app
+        run: tests/run_tests.sh
+
+      - name: Upload firmware and build diagnostics
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fm1-808-grids-${{ github.sha }}
+          if-no-files-found: error
+          path: |
+            app/build/felucca.fwsc
+            app/build/felucca.bin
+            app/build/loader/ota.bin
