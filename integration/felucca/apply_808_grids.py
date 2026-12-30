@@ -158,8 +158,8 @@ patch(
 
 patch(
     "tests/hostsim.c",
-    '    song.master_q12 = 4096;\n}',
-    '    song.master_q12 = 4096;\n    fm1_808_track_init(&fm1_808);\n}',
+    'static void host_tracks_init(void)                /* as felucca_init: defaults, empty patterns */\n{\n    uint32_t i, k;',
+    'static void host_tracks_init(void)                /* as felucca_init: defaults, empty patterns */\n{\n    uint32_t i, k;\n    fm1_808_track_init(&fm1_808);',
     "hostsim 8W8 state reset"
 )
 
