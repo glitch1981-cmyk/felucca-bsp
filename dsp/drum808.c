@@ -165,11 +165,66 @@ static uint32_t d8ff_round_bits(d8ff_t v)
     return hi.u;
 }
 
+/* Convert the bounded finite float used by d8_exp2_cr to the nearest integer,
+ * with ties toward +infinity. Decode IEEE-754 bits directly: the pi32v2
+ * runtime has no __fixsfsi helper for float-to-int conversions. */
+static int32_t d8_round_half_up_i32(float x)
+{
+    fm_bits_t b;
+    uint32_t u, sig, exp, whole, rem, half, shift;
+    int neg, up;
+    b.f = x;
+    u = b.u;
+    neg = (int)(u >> 31);
+    exp = (u >> 23) & 0xffu;
+    if (exp < 126u)
+        return 0;
+    sig = 0x800000u | (u & 0x7fffffu);
+    shift = exp - 127u;
+    if (exp == 126u) {
+        whole = 0u;
+        rem = sig;
+        half = 0x800000u;
+    } else {
+        uint32_t frac_bits = 23u - shift;
+        uint32_t mask = (1u << frac_bits) - 1u;
+        whole = sig >> frac_bits;
+        rem = sig & mask;
+        half = 1u << (frac_bits - 1u);
+    }
+    up = neg ? rem > half : rem >= half;
+    whole += (uint32_t)up;
+    return neg ? -(int32_t)whole : (int32_t)whole;
+}
+
+/* Exact IEEE-754 encoding for the small integer range [-127, 127], without
+ * invoking the target's unavailable __floatsisf conversion helper. */
+static float d8_i32_to_float(int32_t x)
+{
+    fm_bits_t b;
+    uint32_t mag, msb = 0u, t;
+    if (x < 0)
+        mag = (uint32_t)(-(x + 1)) + 1u;
+    else
+        mag = (uint32_t)x;
+    if (mag == 0u) {
+        b.u = 0u;
+        return b.f;
+    }
+    t = mag;
+    while (t >>= 1)
+        msb++;
+    b.u = (x < 0 ? 0x80000000u : 0u) | ((msb + 127u) << 23) |
+          ((mag << (23u - msb)) & 0x7fffffu);
+    return b.f;
+}
+
 /* 2^x, correctly rounded but for ties within ~1e-12: Taylor series of e^(f ln2)
  * in float-float. Set time only (~400 flops). */
 static float d8_exp2_cr(float x)
 {
-    float n, f;
+    int32_t n;
+    float f;
     d8ff_t r, s;
     fm_bits_t b;
     int k;
@@ -181,18 +236,10 @@ static float d8_exp2_cr(float x)
         return 0.0f;
     if (!(b.u & 0x80000000u) && (b.u & 0x7fffffffu) > 0x42fe0000u)
         x = 127.0f;
-    /* Round x to nearest integer, ties upward, without float addition.
-     * The target's soft-float runtime does not provide __addsf3. x is now
-     * clamped to [-126, 127], so the integer conversion is exact and safe. */
-    {
-        int32_t ni = (int32_t)fm_floorf(x);
-        fm_bits_t frac;
-        frac.f = x - (float)ni;
-        if ((frac.u & 0x7fffffffu) >= 0x3f000000u)
-            ni++;
-        n = (float)ni;
-    }
-    f = x - n;                                    /* exact */
+    /* x is clamped to [-126, 127]. Decode its rounded integer directly,
+     * preserving fm_floorf(x + 0.5f) semantics without soft-float helpers. */
+    n = d8_round_half_up_i32(x);
+    f = x - d8_i32_to_float(n);                   /* exact */
     r = ff_tprod(f, k_ln2.hi);
     r.lo += f * k_ln2.lo;
     r = ff_qsum(r.hi, r.lo);
@@ -200,7 +247,7 @@ static float d8_exp2_cr(float x)
     for (k = 10; k >= 0; k--)
         s = ff_add(ff_mul(s, r), k_ifact[k]);
     b.u = d8ff_round_bits(s);
-    b.i += (int32_t)n << 23;
+    b.u += (uint32_t)n << 23;
     return b.f;
 }
 
