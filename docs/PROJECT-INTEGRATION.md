@@ -84,3 +84,18 @@ Verification boundary:
 - The existing TR-808 DSP smoke workflow on that commit completed successfully.
 - The new combined 808+GRIDS adapter test and its updated workflow have been committed after that run, but a CI execution for the latest adapter commit has not yet been observed. Do not treat the adapter test as passed until that run is available.
 - The application-level Felucca integration, independent internal/MIDI clock scheduler, live UI, persistent settings, target audio timing and flashable `.fwsc` are still outstanding. The existing Felucca application is a separate source tree whose BSP submodule is pinned to an older BSP commit; this BSP branch alone is not yet a complete application build.
+
+
+## Felucca application overlay
+
+A reproducible application-layer overlay now lives in `integration/felucca/apply_808_grids.py`. It applies the BSP-owned implementation to a pinned Felucca application source revision without writing to the Felucca repository:
+
+- Adds the 8W8 DSP, track wrapper and Q15 mixer bridge to the Felucca unity build.
+- Replaces the application copy of the Grids core/resources with the BSP-owned, regression-tested copy.
+- Routes the existing independent Grids clock pulse path through `fm1_808_grids_clock_pulse()`, preserving the app's global BPM/MIDI Clock phase and swing scheduler.
+- Mixes the 8W8 stereo output and its reverb/delay sends into Felucca's existing buses before shared FX and master processing.
+- Initializes the 808 state before ALNK0 audio starts.
+
+The build workflow `.github/workflows/felucca-808-grids-build.yml` checks out pinned application and engine revisions, substitutes this working BSP branch for the app's older BSP submodule pin, applies the overlay, runs host tests, and attempts a complete FM-1 build with a `.fwsc` artifact.
+
+This is an integration path, not a verified build result. The overlay has been committed but has not yet been executed by a full Felucca target build. The 808 parameter editor/UI, full 11-channel control surface, target ISR/stack/Flash budget, and physical FM-1 validation remain open gates.
