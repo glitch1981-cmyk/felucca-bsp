@@ -115,8 +115,11 @@ static void grids_clock_pulse(void)
 new_pulse = '''static void grids_clock_pulse(void)
 {
     uint32_t step = grids_step(&grids_state);
-    /* The adapter calls TickClock and stages 8W8 triggers between render blocks. */
-    (void)fm1_808_grids_clock_pulse(&fm1_808_grids, &fm1_808);
+    /* Keep the original phase running while OFF, but never fire the 808. */
+    if (grids_param[7])
+        (void)fm1_808_grids_clock_pulse(&fm1_808_grids, &fm1_808);
+    else
+        (void)grids_tick(&grids_state, 1u);
     /* Use the step before TickClock advances it: the interval after the
      * third pulse still completes the current step's swung duration. */
     grids_phase_to_next = grids_pulse_interval(step);
