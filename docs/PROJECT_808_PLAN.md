@@ -487,3 +487,17 @@ The user confirmed the recommendation to remove the Native Sequencer as a produc
 - SEQ retained and repurposed for generator pages/controls: **user-confirmed UI direction**.
 - Dependency closure, migration plan, motion decision, exact page design and resource savings: **not yet completed**.
 - No firmware source changed, built or hardware-tested as part of this decision. All changes remain restricted to branch `808`.
+
+
+## UI clarification — preserve existing interactions; generator controls on ARP page (2026-12-30)
+
+The user clarified and superseded the earlier proposed SEQ-page repurposing:
+
+- **Do not redesign the existing interface or change established interaction patterns.**
+- Keep the existing SEQ section/pages/navigation and their current interaction model unchanged at the UI level. (The Native Sequencer product runtime/workflow is still slated for removal; this does not authorize retaining native pattern playback.)
+- Add a dedicated generator-control page under **ARP**, not under SEQ.
+- The ARP generator page will expose the agreed generator controls: Grids A (909), Grids B (808), and the shared Marbles engine with independent A/B event streams for Open303 A/B. Exact control layout and parameter mapping will be specified later while following the existing UI conventions.
+- Do not move existing ARP functions or alter existing encoder/button behavior without separate approval.
+- The generator-first architecture decision remains confirmed. The previous note about reusing SEQ pages for generator controls is superseded and must not guide implementation.
+
+**Status:** UI placement and preservation constraint user-confirmed. No firmware source changed, built or hardware-tested. All project changes remain restricted to branch `808`.
