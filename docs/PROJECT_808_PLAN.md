@@ -405,3 +405,52 @@ The dual-mode architecture remains feasible in principle and has a concrete nati
 Next: enumerate all callers of `engine_drum()`, `engine_bass_on()`, `engine_bass_off()` and transport APIs; trace queue overflow/order; inspect native UI play/record/key paths and project-load/restore behavior; then specify the arbiter state machine and transition cleanup. Clock owner, generator scheduling, Grids/Marbles gate semantics and external MIDI routing remain unresolved.
 
 No firmware source was modified. No build, simulator scenario, audio test or hardware test was run.
+
+
+## Architecture decision study — Generative-first product vs Native Sequencer retention (2026-12-30)
+
+The user's current priority is a primarily generative instrument. This changes the cost comparison: retaining the complete X0X pattern/song sequencer solely for a secondary Native mode may impose unnecessary architecture and UI complexity.
+
+### Source evidence from pinned X0X snapshot 71ecee9
+
+- Sequencer time advancement is embedded in `engine_render()`: `seq_until_event()` and `seq_advance()` divide rendering into event-aligned segments. The audio renderer and mixer do not inherently require pattern playback, but the current scheduling loop does.
+- `seq_t` and pattern/song data are consumed throughout `engine.c`, `ui.c`, and the project model. UI helpers such as `pat_of()`, step views, pattern cue/chain, song selection, recording/preview, mute, per-pattern swing and playhead are coupled to this data.
+- Motion is a distinct module, but its current playback is sequencer-driven: `motion_step()` is called from sequencer sink events, `motion_tick()` is called per render block, and motion release is keyed to `seq.playing`. If native patterns are removed, motion playback/recording must either be deliberately removed or redesigned around generator/transport events. It is not safe to leave the existing motion module half-connected.
+- The existing FX bus obtains tempo using `seq_tempo_steady(&seq)`; a generative-only design needs a transport/clock service that owns stable BPM independently of the pattern sequencer.
+- Breakbeat has its own DSP stage and direct live-input path, but also depends on pattern data, project loop slots, storage/editor code, UI pages, and sequencer sink callbacks. Since Breakbeat is outside required 808 scope, it is a strong candidate for removal after dependency closure.
+- Native MIDI transport is currently wired to `seq_start()`, `seq_continue()`, `seq_stop()`, and `seq_ext_clock()`; MIDI notes are routed directly to engines. A new transport abstraction must retain any desired MIDI clock/Start/Stop functionality without retaining the pattern sequencer.
+- Direct manual drum/303 commands are used by UI key/preview paths and enter the engine command queue. A generative-only UI may still need manual audition/keyboard play, but those commands should be intentionally retained as audition/live-play APIs, not accidentally inherited as sequencer bypasses.
+
+### Cost comparison — preliminary engineering judgement
+
+**Option 1: keep full Native Sequencer and add Generative Mode**
+- Retains pattern/song project structures, native sequencer runtime state, UI pages, record/preview/step editing, motion lanes, transport coupling and dual-mode arbitration.
+- Requires a comprehensive source ownership arbiter across native sink, command queue, UI live input, MIDI input and generator events.
+- Requires mode-transition cleanup and freeze/restore semantics, even though Native mode is not the product priority.
+- Lower initial disruption to existing X0X behavior, but higher permanent complexity and larger verification matrix.
+
+**Option 2: remove Native Sequencer and build a generator-first event scheduler**
+- Removes native pattern/song scheduling and its UI/data dependencies from the product path.
+- Still requires a small, explicit Master Transport/Clock service: BPM, swing policy, Start/Stop/Reset, internal/external clock, MIDI clock handling and sample-accurate/block-safe event scheduling.
+- Grids A/B and Marbles A/B event streams become the only automatic instrument event sources. Manual keyboard/drum audition can remain as a separate explicit live-input facility if desired.
+- Requires a deliberate decision about motion lanes: remove them from scope or replace them with generator-controlled modulation/parameter events.
+- Requires removal of pattern-specific Breakbeat, TB-3PO/native bass pattern dispatch, song/chain/pattern editor and project serialization fields only after all consumers and tests are mapped.
+- Larger one-time deletion/refactor and UI/project migration, but a simpler final runtime model and no Native-vs-Generative event arbiter.
+
+### Preferred direction (recommendation, not yet user-approved)
+
+For a generative-first 808 product, prefer **Option 2: remove the Native Sequencer as a product subsystem**, while retaining and extracting reusable platform/audio infrastructure. Do not delete the entire timing layer: replace sequencer-owned tempo/clock duties with a compact Master Transport service consumed by Grids, Marbles, FX sync and MIDI. Keep the event-aligned render/scheduling boundary, but have it consume generator event queues/deadlines instead of native pattern events.
+
+Do not remove useful UI live audition, MIDI input, sound-engine command queue, audio renderer, mixer/master, FX, project storage infrastructure or platform services merely because they share files with the sequencer. Separate reusable services from pattern-specific features first.
+
+### Required dependency-removal map before any code deletion
+
+1. Inventory all types, fields and functions from `sequencer.[ch]`, `pattern.[ch]`, song/arrangement/project serialization and their consumers across firmware, host simulator, tests, storage and UI.
+2. Trace motion lanes and decide remove vs redesign; do not assume motion is independent of native sequencer.
+3. Trace tempo consumers (FX sync, MIDI clock, UI tempo display/tap tempo, generator clock) and define the replacement Master Transport API.
+4. Trace direct live drum/303 input and MIDI note handling; decide which audition/performance features remain in Generative mode.
+5. Map Breakbeat DSP, samples, loop-slot storage/editor, UI, tests and second-core scheduling before removing it.
+6. Preserve the audio renderer, engine instances, mixer/master, FX and profiling/test infrastructure wherever they are not genuinely sequencer-specific.
+7. Update host simulator and regression tests so the generator-first runtime can be validated without native pattern fixtures.
+
+**Status:** strategic recommendation only; not an implementation authorization. User confirmation is required before changing the previously documented dual-mode preferred direction. No firmware code changed, built or tested.
