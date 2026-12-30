@@ -154,45 +154,45 @@ patch(
 patch(
     "tests/hostsim.c",
     '#include "../firmware/src/core.h"',
-    '#include "../firmware/src/core.h"\\n'
-    '#include "../firmware/bsp/dsp/fm1_808_audio.h"\\n'
+    '#include "../firmware/src/core.h"\n'
+    '#include "../firmware/bsp/dsp/fm1_808_audio.h"\n'
     '#include "../firmware/bsp/dsp/fm1_808_grids.h"',
     "host regression DSP headers"
 )
 
 patch(
     "tests/hostsim.c",
-    '#include "../firmware/src/voice.c"\\n#include "../firmware/src/slicer.c"',
-    '#include "../firmware/src/voice.c"\\n'
-    '/* Keep hostsim on the same BSP-owned 8W8 implementation as firmware. */\\n'
-    '#define sd_reset d8_sd_reset\\n'
-    '#include "../firmware/bsp/dsp/drum808.c"\\n'
-    '#undef sd_reset\\n'
-    '#undef PP\\n'
-    '#undef P_DRIVE\\n'
-    '#undef P_DIST\\n'
-    '#undef P_REV\\n'
-    '#undef P_DLY\\n'
-    '#undef TRK\\n'
-    '#include "../firmware/bsp/dsp/fm1_808_track.c"\\n'
-    '#include "../firmware/bsp/dsp/fm1_808_audio.c"\\n'
+    '#include "../firmware/src/voice.c"\n#include "../firmware/src/slicer.c"',
+    '#include "../firmware/src/voice.c"\n'
+    '/* Keep hostsim on the same BSP-owned 8W8 implementation as firmware. */\n'
+    '#define sd_reset d8_sd_reset\n'
+    '#include "../firmware/bsp/dsp/drum808.c"\n'
+    '#undef sd_reset\n'
+    '#undef PP\n'
+    '#undef P_DRIVE\n'
+    '#undef P_DIST\n'
+    '#undef P_REV\n'
+    '#undef P_DLY\n'
+    '#undef TRK\n'
+    '#include "../firmware/bsp/dsp/fm1_808_track.c"\n'
+    '#include "../firmware/bsp/dsp/fm1_808_audio.c"\n'
     '#include "../firmware/src/slicer.c"',
     "host regression 8W8 implementation"
 )
 
 patch(
     "tests/hostsim.c",
-    '#include "../firmware/src/grids_resources.c"\\n#include "../firmware/src/grids.c"',
-    '#include "../firmware/bsp/dsp/grids/grids_resources.c"\\n'
+    '#include "../firmware/src/grids_resources.c"\n#include "../firmware/src/grids.c"',
+    '#include "../firmware/bsp/dsp/grids/grids_resources.c"\n'
     '#include "../firmware/bsp/dsp/grids/grids.c"',
     "host regression BSP GRIDS core"
 )
 
 patch(
     "tests/hostsim.c",
-    '#endif\\n#include "../firmware/src/seq.c"',
-    '#endif\\n'
-    '#include "../firmware/bsp/dsp/fm1_808_grids.c"\\n'
+    '#endif\n#include "../firmware/src/seq.c"',
+    '#endif\n'
+    '#include "../firmware/bsp/dsp/fm1_808_grids.c"\n'
     '#include "../firmware/src/seq.c"',
     "host regression GRIDS-to-808 adapter"
 )
