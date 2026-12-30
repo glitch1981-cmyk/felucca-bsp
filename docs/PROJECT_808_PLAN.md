@@ -117,8 +117,7 @@ Pin exact commits and per-file licensing in the phase-2 source inventory before 
 
 Status remains **В работе**; this is a source/documentation audit, not a target validation.
 
-### Confirmed from `docs/BOARD_IO.md`, linker example and build scripts
-- The DMA audio contract is stereo signed Q23 in interleaved int32 L/R. The physical frame period is 544 ticks of the 24 MHz reference (about 44,117.647 Hz). A 256-frame half-buffer is about 5.803 ms; the application must finish each refill inside that deadline, including interrupt latency.
+### Confirmed from `docs/BOARD_IO.md`, linker example and build scripts- The DMA audio contract is stereo signed Q23 in interleaved int32 L/R. The physical frame period is 544 ticks of the 24 MHz reference (about 44,117.647 Hz). A 256-frame half-buffer is about 5.803 ms; the application must finish each refill inside that deadline, including interrupt latency.
 - The checked audio initializer validates SRAM range, alignment, capacity, sample-rate request, IRQ wrapper and stock PLL. Startup clears both halves. The driver itself does not convert float/PCM16, resample or saturate.
 - There is no built-in underrun silence/counter. DMA loops continuously; delayed refills can replay stale samples or race the DMA. Application-level timing/late-refill instrumentation is required.
 - LCD drawing is blocking and shares SPI1/static staging storage. Serialize panel operations; keep them out of audio ISR and concurrent core activity.
@@ -237,8 +236,7 @@ Total bundled WAV size: 246,222 bytes. These are separate from the engine source
 
 - Open303's `License.txt` states MIT and requires the copyright/license notice to be included in copies or substantial portions.
 - The core `Open303` voice exposes saw↔square waveform blend, tuning, cutoff, resonance, filter-envelope modulation, normal/accent decay and attack behavior, accent, output level, amplitude envelope sustain/decay/release, slide time and pitch bend.- Additional source controls include pre-filter HPF, feedback-loop HPF, post-filter HPF, square phase shift, and square-wave tanh-shaper drive/offset. These are part of the selected source's DSP API and must be accounted for rather than silently discarded.
-- The source sets oscillator and main filter processing at **4× sample rate** in `setSampleRate`; the input/output path includes anti-alias filtering and additional pre/post shaping. Preserve the oversampling/filter order unless a measured target limitation forces an explicitly documented change.
-- The Open303 class includes an `AcidSequencer` (16 patterns, OFF/KEY_SYNC/HOST_SYNC, step length, note/octave/accent/slide/gate, key permissibility). The agreed product topology assigns generation to the single shared Marbles engine, not to two additional Open303 sequencers. Therefore the Open303 voice wrapper should keep its internal sequencer OFF and feed its note/gate/accent/slide events from Marbles. This is an explicit architecture exception; do not accidentally run both sequencers.
+- The source sets oscillator and main filter processing at **4× sample rate** in `setSampleRate`; the input/output path includes anti-alias filtering and additional pre/post shaping. Preserve the oversampling/filter order unless a measured target limitation forces an explicitly documented change.- The Open303 class includes an `AcidSequencer` (16 patterns, OFF/KEY_SYNC/HOST_SYNC, step length, note/octave/accent/slide/gate, key permissibility). The agreed product topology assigns generation to the single shared Marbles engine, not to two additional Open303 sequencers. Therefore the Open303 voice wrapper should keep its internal sequencer OFF and feed its note/gate/accent/slide events from Marbles. This is an explicit architecture exception; do not accidentally run both sequencers.
 - Each 303 must have independent voice DSP/envelope/filter/oscillator state. The shared Marbles engine must not imply shared Open303 voice state.
 - Full transitive license inventory of Open303's included DSP dependencies and any bundled third-party components is still required before the port.
 
@@ -357,8 +355,7 @@ Reference repository: https://github.com/charlesvestal/fm1-x0x
 - Define mode-switch behavior at a safe transport/audio-block boundary: stop or hand off event generation deterministically, clear or preserve pending events by policy, and avoid stuck gates/notes.
 - Specify clock, start/stop/reset, swing, tempo and external MIDI-clock ownership in each mode. Reuse one master transport where possible, while preserving each generator's original timing semantics.- Define whether pattern playback position/state is frozen or continues silently while Generative Mode is active; default proposal is freeze native sequencer progression to avoid hidden state changes.
 - Ensure mode transitions send appropriate note-off/gate-low/all-sounds-off handling and restore the previous native sequencer state when returning to X0X Mode.
-- Keep UI mode indication explicit and expose generator pages only when Generative Mode is selected; preserve existing X0X pages in Native Mode.
-- Retain the previously stated independence of 303 A/B event states and instrument character. Do not assume that shared FX returns satisfy the desired instrument independence.
+- Keep UI mode indication explicit and expose generator pages only when Generative Mode is selected; preserve existing X0X pages in Native Mode.- Retain the previously stated independence of 303 A/B event states and instrument character. Do not assume that shared FX returns satisfy the desired instrument independence.
 
 ### Status
 - This dual-mode approach supersedes the earlier assumption that the native sequencer and pattern system must be removed.
@@ -477,7 +474,6 @@ The user confirmed the recommendation to remove the Native Sequencer as a produc
 - Remove TB-3PO/native bass pattern dispatch and pattern/song/arrangement UI/data only after all consumers, tests and project-storage migration requirements are mapped.
 - Preserve reusable audio/DSP, mixer/master, FX, platform, storage/update, MIDI and host-test infrastructure unless proven sequencer-specific.
 - Continue the full licensing, BSP/memory and architecture gates. This confirmation authorizes the generator-first direction, **not immediate firmware deletion or implementation**.
-
 ### Status
 
 - Generator-first / Native Sequencer removal: **user-confirmed product direction**.
@@ -523,3 +519,81 @@ The user confirmed that the legacy 909/808 SEQ-page `LENGTH` and `RATE` controls
 - Native drum `LENGTH`/`RATE` and native step editing: **confirmed for retirement with Native Sequencer**.
 - Generator page placement under ARP and preservation of existing interactions: **user-confirmed**.
 - This is a product/architecture decision recorded in the plan, not evidence of code changes. No firmware source was changed, no build was run and no hardware test was performed. All changes remain on branch `808`.
+
+## X0X sequencer dependency map — pass 1 (2026-12-30)
+
+Reference source inspected: `charlesvestal/fm1-x0x`, pinned commit `71ecee94916d5b3b7f498083303d015361fe338d`. This is a static source audit, not a build or runtime test.
+
+Important repository boundary: the current `glitch1981-cmyk/felucca-bsp` branch `808` tree contains the FM-1 BSP, tests, loader and only a small Felucca OTA example; it does **not** currently contain the X0X application firmware tree (`firmware/src/app`, `firmware/src/seq`, etc.). The findings below describe the pinned X0X reference implementation. They do not mean those files have already been ported into branch `808`.
+
+### 1. Native sequencer runtime ownership
+
+Verified in `firmware/src/seq/sequencer.h/.c`:
+
+- `seq_t` owns much more than step playback: pattern/song pointers, playing state, per-part active/cued pattern, chain range, song record/play state and position, external-clock state and measured tempo, MIDI clock/note output flags and channels, mute state, drum accent, BPM, per-part step deadlines/swing/gate-off state, clock deadlines, transport requests, TB-3PO mutation RNG and bass MIDI note-off tracking.
+- `seq_sink_t` dispatches drum hits, 303 gate-on/off, Breakbeat triggers/stop, MIDI output and UI step/playhead callbacks.
+- `seq_until_event()` / `seq_advance()` form the event-aligned audio-render scheduler. The scheduler boundary is reusable; its pattern/track state machine is not automatically reusable.
+- `seq_tempo()`, `seq_tempo_steady()`, `seq_ext_clock()`, Start/Continue/Stop and MIDI clock generation are transport responsibilities that need an explicit replacement service, not deletion with the pattern engine.
+- `seq_step_q8()`, `seq_part_len()`, `seq_next_step()`, per-track `pos/to_next/step_len/to_off/sounding`, swing offsets, song/chain/cue state and pattern mute logic are native sequence-specific unless a separate consumer is proven.
+
+### 2. Pattern model and exact LENGTH/RATE removal scope
+
+Verified in `firmware/src/seq/pattern.h` and `pattern.c`:
+
+- `pattern_t` contains two `dpart_t` drum machines, two `bpart_t` bass lines, a Breakbeat part and per-pattern swing.
+- Each drum `dpart_t` stores 11 voice step bitmaps, accent bitmap, `len` and `rate`. These drum `len/rate` fields are exactly the native controls the user has retired; do not map them into Grids.
+- Each bass `bpart_t` stores 64 note/gate/accent/slide steps, `len`, `rate`, direction, transpose and TB-3PO configuration. This entire native bass-pattern/TB-3PO data path is superseded by the agreed Marbles A/B event streams; retain no TB-3PO fallback.
+- Breakbeat pattern state contains trigger-step bitmap, generator settings, loop-slot references and per-step slice selections. It is outside required product scope and must be removed only after storage/UI/DSP dependencies are closed.
+- The 909 pattern's swing is currently the shared native pattern groove. The product's global Swing policy must be assigned to Master Clock/generator integration; do not carry pattern-owned swing as a hidden second owner.
+- Drum voice selection and sound parameters are not stored in this pattern model. They live in UI selection and sound/mixer state and must remain available.
+
+### 3. UI dependency map and preservation boundary
+
+Verified in `firmware/src/app/ui.c`:
+
+- `V_SEQ` is a contextual pattern-step editor. For drum parts it creates a `SEQUENCE` page with only `R_DLEN` and `R_DRATE`; for 303 parts it exposes native bass `LENGTH/RATE/DIR/TRANSP` plus step-note editing; Breakbeat has its own native pattern controls.
+- `steps_view()` treats `V_PART` and `V_SEQ` as step-key views. The white-key step drawing/editing and held-step note-length/parameter paths are tied to native pattern data.
+- `V_PART` is the actual sound editor. For 909/808 it builds pages for the selected drum voice and a separate KIT page. The black-key voice selection is independent of the native drum step editor.
+- `V_GEN` is the current TB-3PO generator screen, with GENERATE and SCALE pages (density/accent/slide/octaves/root/scale/base octave/mutate). It is a candidate integration point to replace with the agreed Grids/Marbles controls, but exact ARP navigation and page ownership must be reconciled with the Felucca panel map before UI coding.
+- The existing UI has separate SONG, PERF, FX, MIX, GLOBAL, PART, SEQ and GEN views. Pattern/song list, cue/chain/record, song controls and playhead are native-workflow dependencies.
+- Preserve ALGORITHM part selection, the 11 black-key drum voice selection, 909/808 sound EDIT pages, KIT, mixer, FX, global controls, live audition and the established navigation/encoder/button conventions. Remove only native-pattern-specific controls and actions. The ARP generator page is additive at the agreed location; do not move or redesign unrelated pages.
+
+### 4. Motion lanes — dependency confirmed, disposition still open
+
+Verified in `firmware/src/seq/motion.h/.c`, `engine.c` and `project.c`:
+
+- Motion is a 160-lane pool; each lane is keyed by pattern, part, target, voice and parameter, and stores one value per native step.
+- Runtime calls `motion_step()` from sequencer step callbacks, `motion_tick()` during audio rendering and `motion_release()` on stop/disable. Motion therefore depends on native pattern identity and part-step events even though its DSP/application code is a separate module.
+- Project save/load stores the lane pool in the same packed stream as patterns and song.
+- No motion-lane redesign is approved. During architecture work choose explicitly between removing pattern-recorded motion and designing a new generator-sourced modulation event model. Do not leave the existing lane recorder/playback partially connected or silently bind it to Grids/Marbles.
+
+### 5. Project serialization and flash migration — critical dependency
+
+Verified in `firmware/src/app/project.c`, `x0x.h`, `plat.h` and `storage.c`:
+
+- `project_t` stores settings, sound, 32 patterns and an arrangement containing `song_t` plus 160 motion lanes.
+- The current packed stream uses `PROJ_STREAM = 2` and serializes the raw contiguous bytes beginning at `project_t.pat` through the end of `project_t`. The stream spans `OBJ_PAT0`, `OBJ_PAT1`, `OBJ_SONG`, `OBJ_MOTION`; the first object carries format, raw length, CRC and packed length.
+- Load requires the stored raw length to equal the current `RAW_LEN`. Simply removing pattern/song/motion fields or changing their structs will make existing format-2 streams fail validation and fall back to defaults. This is a real user-data migration risk, not merely a compile-time cleanup.
+- Existing format-1 migration separately converts 16 legacy 32-step patterns and 32-step motion lanes. That migration must not be accidentally broken while introducing a new format.
+- Storage object IDs and flash sectors are fixed in the platform/storage map. `OBJ_SONG` and `OBJ_MOTION` occupy dedicated sectors; `OBJ_PAT0/1` share the contiguous pattern-object range. Do not repurpose these IDs or overlap user sample slots/loader staging.
+- Required next design: versioned legacy reader for current format-2 (and retained format-1 path if product policy requires it), a new compact generator-project schema, explicit defaults for generator settings and sound state, power-loss-safe save behavior, and a tested migration/rollback policy. The user has not yet approved whether legacy patterns should be discarded after migration or retained as an import-only backup. No data format changes yet.
+
+### 6. Breakbeat dependency closure
+
+Verified initial references across `engine.c`, `ui.c`, `pattern.h`, `project.c`, `storage.c`, `plat.h`, DSP and tests:
+
+- Breakbeat is not an isolated DSP file. It has a render stage and mixer channel, live key/MIDI input, command-queue events, pattern controls, loop-slot selection/editor/storage, user sample-slot API and tooling, second-core scheduling participation, UI part/mute/navigation references, project serialization fields and dedicated host tests/scenarios.
+- Removal scope must include DSP state/render/mix/send paths, `T_BRK/PART_BRK/TRK_BRK` mappings, event sink callbacks, live-input/MIDI mappings, sample-slot API and flash ownership decisions, UI pages and tests/tools. Preserve general storage, mixer and audio infrastructure used by the remaining voices.
+- The exact second-core job and test/tool dependency closure remains to be enumerated before any removal.
+
+### 7. Next audit tasks
+
+1. Complete caller map for every sequencer public API, direct engine drum/303 commands, MIDI realtime/note paths, queue ordering/overflow and manual audition.
+2. Trace all UI event handlers and page transitions for SEQ, SONG, GEN/ARP, white/black keys and encoder focus; reconcile the user-preservation constraint with removal of native step-edit functions.
+3. Finish Breakbeat dependency closure, including second-core dispatch, sample-slot flash map, scripts, host tests and documentation.
+4. Specify new Master Transport API and event queue/deadline contract for Grids A/B and Marbles A/B, including safe gate-off/reset and audio-block ownership.
+5. Specify generator project schema and format-2 migration before touching serialization.
+6. Keep motion disposition open until its consumers and target parameter model are mapped.
+7. Continue BSP memory/performance and complete source/transitive licensing audits. No implementation gate has been closed by this pass.
+
+**Status:** dependency map pass 1 **На проверке**. This is a source audit of the pinned X0X reference only. No firmware source, UI, project format or storage code was modified; no build, simulator or hardware test was run. All project documentation changes remain restricted to branch `808`.
