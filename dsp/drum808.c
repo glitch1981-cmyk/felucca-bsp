@@ -291,7 +291,7 @@ static float d8_exp2_cr(float x)
 
 #ifdef D8_TEST_MATH
 float d8_test_exp2_cr(float x) { return d8_exp2_cr(x); }
-float d8_test_fraction(float x) { int32_t n = d8_round_half_up_i32(x); return d8_fraction_from_i32(x, n); }
+float d8_test_fraction(float x) { fm_bits_t b; b.f = x; if ((b.u & 0x80000000u) && (b.u & 0x7fffffffu) > 0x42fc0000u) x = -126.0f; if (!(b.u & 0x80000000u) && (b.u & 0x7fffffffu) > 0x42fe0000u) x = 127.0f; return d8_fraction_from_i32(x, d8_round_half_up_i32(x)); }
 #endif
 
 /* b^t for b > 0 (pot curves, set time) */
