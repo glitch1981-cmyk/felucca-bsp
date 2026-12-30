@@ -1,5 +1,5 @@
 name: Felucca FM-1 808 + GRIDS build
-# Triggered on the integration branch for a full firmware and host-regression run.\n# Re-run after unity-build symbol isolation.
+# Triggered on the integration branch for a full firmware and host-regression run.\n# Re-run after unity-build symbol isolation.\n# Re-run after removing the soft-float compare dependency.
 
 on:
   push:
