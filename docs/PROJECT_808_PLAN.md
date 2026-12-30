@@ -111,3 +111,35 @@ Pin exact commits and per-file licensing in the phase-2 source inventory before 
 - Initial project scope and topology recorded from the user's confirmed decisions.
 - Existing BSP review indicates substantial hardware documentation and tests already exist; their presence is not proof that this project's firmware builds or meets real-time load.
 - Branch `808` confirmed present. At the time this plan was created, its head was `5e54988edf17cb2c189de1c1abbfcbbc92541824`.
+
+
+## Phase 1 audit progress — 2026-12-30
+
+Status remains **В работе**; this is a source/documentation audit, not a target validation.
+
+### Confirmed from `docs/BOARD_IO.md`, linker example and build scripts
+
+- The DMA audio contract is stereo signed Q23 in interleaved int32 L/R. The physical frame period is 544 ticks of the 24 MHz reference (about 44,117.647 Hz). A 256-frame half-buffer is about 5.803 ms; the application must finish each refill inside that deadline, including interrupt latency.
+- The checked audio initializer validates SRAM range, alignment, capacity, sample-rate request, IRQ wrapper and stock PLL. Startup clears both halves. The driver itself does not convert float/PCM16, resample or saturate.
+- There is no built-in underrun silence/counter. DMA loops continuously; delayed refills can replay stale samples or race the DMA. Application-level timing/late-refill instrumentation is required.
+- LCD drawing is blocking and shares SPI1/static staging storage. Serialize panel operations; keep them out of audio ISR and concurrent core activity.
+- ADC is shared with input scanning. Do not add an independent polling path that races the scan owner.
+- The example linker script places XIP code at `0x02000120`, defines a 24 KiB RAMTEXT window at `0x01C00000`, a 96 KiB RAM region beginning at `0x01C08000`, and a NOINIT region at `0x01C7C000`. It separately fixes guarded user/supervisor stack addresses near the top of SRAM and reserves the boot-info/mailbox/vector area. These are example linker reservations, not yet a complete measured free-memory budget for this instrument; section sizes and actual link map must be measured.
+- The example target build requires `JIELI_TOOLCHAIN` with `pi32v2/bin/clang`, `pi32v2/bin/ld`, and `common/bin/objcopy`. `tools/get_sdk.sh` pins AC79 SDK revision `d179b4484759423312073f5fbb232501aa491047` (AC79NN SDK V1.2.1, 2023-12-13) and verifies selected SDK file hashes. This describes the expected toolchain; no project firmware build has been run or verified.
+- `fm1_perf.h` exposes CPU cycle and stall counters, but enabling them writes debug control bits whose safety during normal application operation is explicitly unknown. Prefer TIMER4 timing first; use the performance counters only after their target behavior/safety is independently confirmed.
+- CPU1 is explicitly not a dependable baseline: the BSP documents shared-RAM misreads on some units and failure/restart behavior. Do not allocate essential audio work to CPU1 in the initial design.
+
+### MIDI / external sync findings
+
+- `chip/usb.c` implements USB-MIDI device mode (FM-1 connected to a computer/controller host). It also has an opt-in USB-MIDI host mode behind `FELUCCA_USB_HOST=1`.
+- USB host mode has a main-loop enumeration/task contract and 2 kHz poll ISR ownership. Its documentation says physical input/output, powered-hub, simultaneous duplex, reconnect and return-to-device validation are still pending. Host mode is experimental and cannot yet be promised as a reliable external synth/MIDI-clock interface.
+- The BSP does not document a TRS-MIDI jack or DIN-MIDI port on FM-1. `boards/fm1/fm1_jack.h` is only a headphone-detect switch on PB5. Code search did not locate a TRS-MIDI/UART-MIDI implementation. Treat TRS MIDI as **unsupported/unconfirmed on this board** unless a verified hardware pinout or add-on interface is provided.
+- MIDI clock and transport support exist in the USB device code, but the final firmware must define ownership, timestamping, clock priority, Start/Continue/Stop/Reset handling and behavior on host disconnect.
+
+### Remaining phase 1 work
+
+1. Establish exact free SRAM/XIP budgets from the actual target link map and stack/heap reservations; confirm whether any memory regions are discontinuous or reserved by ROM/boot.
+2. Inspect the full FM-1 connector/pinout evidence and decide whether an external MIDI DIN/TRS interface is physically available; do not infer it from USB support.
+3. Verify the build toolchain and SDK availability in the actual build environment, then build the untouched BSP hardware test only when the target toolchain is available. Record the result; do not claim a build based on script inspection.
+4. Define a target audio profiling fixture that measures worst-case render time for increasing block sizes and reports late refills/underruns without disturbing DMA.
+5. Keep phase 1 open until these items are resolved and the resulting memory/audio budget is written down.
