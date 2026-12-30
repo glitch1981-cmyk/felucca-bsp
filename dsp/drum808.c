@@ -219,6 +219,44 @@ static float d8_i32_to_float(int32_t x)
     return b.f;
 }
 
+/* Exact x - n for the bounded range [-126,127], where n is the
+ * nearest integer with ties toward +infinity. Build the fractional result
+ * from the significand so no unavailable soft-float subtraction is emitted. */
+static float d8_fraction_from_i32(float x, int32_t n)
+{
+    fm_bits_t in, out;
+    uint32_t u, exp, sig, shift, rem, half, num, msb, sig24;
+    int neg, up, out_neg, e;
+    in.f = x;
+    u = in.u;
+    neg = (int)(u >> 31);
+    exp = (u >> 23) & 0xffu;
+    if (exp < 126u)
+        return x; /* |x| < 0.5, hence n == 0. */
+    shift = 23u - (exp - 127u);
+    if ((int32_t)shift <= 0)
+        return 0.0f; /* x is already an integer. */
+    sig = 0x800000u | (u & 0x7fffffu);
+    rem = sig & ((1u << shift) - 1u);
+    if (rem == 0u)
+        return 0.0f;
+    half = 1u << (shift - 1u);
+    up = neg ? (rem > half) : (rem >= half);
+    num = up ? ((1u << shift) - rem) : rem;
+    out_neg = up ? !neg : neg;
+    msb = 0u;
+    while (num >>= 1)
+        msb++;
+    /* Recover num after finding its highest set bit. */
+    num = up ? ((1u << shift) - rem) : rem;
+    e = (int)msb - (int)shift;
+    sig24 = num << (23u - msb);
+    out.u = ((uint32_t)out_neg << 31) |
+            ((uint32_t)(e + 127) << 23) | (sig24 & 0x7fffffu);
+    (void)n;
+    return out.f;
+}
+
 /* 2^x, correctly rounded but for ties within ~1e-12: Taylor series of e^(f ln2)
  * in float-float. Set time only (~400 flops). */
 static float d8_exp2_cr(float x)
@@ -239,7 +277,7 @@ static float d8_exp2_cr(float x)
     /* x is clamped to [-126, 127]. Decode its rounded integer directly,
      * preserving fm_floorf(x + 0.5f) semantics without soft-float helpers. */
     n = d8_round_half_up_i32(x);
-    f = x - d8_i32_to_float(n);                   /* exact */
+    f = d8_fraction_from_i32(x, n);               /* exact, integer IEEE-754 path */
     r = ff_tprod(f, k_ln2.hi);
     r.lo += f * k_ln2.lo;
     r = ff_qsum(r.hi, r.lo);
@@ -253,6 +291,7 @@ static float d8_exp2_cr(float x)
 
 #ifdef D8_TEST_MATH
 float d8_test_exp2_cr(float x) { return d8_exp2_cr(x); }
+float d8_test_fraction(float x) { int32_t n = d8_round_half_up_i32(x); return d8_fraction_from_i32(x, n); }
 #endif
 
 /* b^t for b > 0 (pot curves, set time) */
