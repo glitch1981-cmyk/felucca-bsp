@@ -258,3 +258,38 @@ The product's earlier fixed FX scope named Reverb Room/Plate, clocked Delay, and
 
 Do not silently strip the engine-native FX or silently add a global compressor. The current plan records this as an unresolved decision because it changes the UI, memory footprint and audio behavior.
 
+
+
+## Shared FX architecture proposal — awaiting user confirmation
+
+**Recommendation:** use common mixer-level Reverb and Delay buses for all instrument channels, with independent per-channel send levels. This is compatible with the agreed topology and removes duplicate FX state from individual drum engines.
+
+### Why this is source-compatible
+
+- The 8W8 source explicitly describes its send FX as ported from 9W9 (via 6W6).
+- The inspected 8W8 and 9W9 delay implementations have matching core behavior: input high-pass, tempo-derived target time, smoothed delay-time changes, interpolated read, damped feedback, 12-bit truncation on writes and denormal-tail clearing.
+- Both use the same 88,200-sample mono delay capacity and broadly matching comb/allpass reverb topology. This makes a common implementation feasible, subject to a complete comparison of all constants, initialization, retiming and parameter mapping.
+- The engines already expose independent per-voice Reverb/Delay send controls. Preserve those controls and route their outputs to shared buses rather than retaining one full bus per engine.
+- Two 303 voices can also send independently to the same global buses; do not add sends to the source voice DSP itself if the original Open303 does not contain them—implement them in the mixer.
+
+### Memory impact and remaining constraint
+
+- Replacing the two duplicated mono delay lines with one shared mono line reduces delay storage from 705,600 bytes to 352,800 bytes (saves 352,800 bytes).
+- A single 8W8/9W9-style reverb state is approximately 6,536 floats / 26,144 bytes, instead of duplicating it per drum engine (exact compiler layout may add small padding).
+- **This still does not prove the design fits.** One 352.8 KB mono delay line consumes most of the FM-1's approximately 512 KiB SRAM address space before DMA, voice states, sample data, stacks, UI and application memory. The memory map and actual linker map remain mandatory.
+- A true stereo delay with independent left/right feedback requires more delay storage than the shared mono line. Stereo output or ping-pong behavior must be specified carefully; do not promise full stereo/ping-pong while allocating only a mono buffer unless the selected topology is explicitly validated.
+- Possible memory strategies to evaluate without changing the delay's maximum time: verified external RAM (if present and sufficiently fast), compact fixed-point storage with a measured numerical-difference report, or a different storage/streaming design. Do not silently shorten the 2-second source delay.
+
+### Shared-bus parameter ownership proposal
+
+- Each instrument/voice retains its own send amount.
+- Global Reverb controls own the active algorithm (Room/Plate), Decay, Damping/Tone and wet Mix; source-specific input HPF/level behavior must be represented in the channel send/filter mapping or documented as a deliberate normalization.
+- Global Delay controls own clock division/Time, Feedback, Tone/Damping, wet Mix and stereo routing mode. Master Clock is the only tempo source.
+- Keep voice-local distortion/drive and engine-specific master processing separate from the shared Reverb/Delay buses unless the user approves a separate redesign.
+- One common FX state means the reverb/delay tails are shared across all instruments, which is the intended common-send behavior. Sends remain independently adjustable.
+
+### Fidelity caveat
+
+The common buses can preserve the inspected 8W8/9W9 shared FX algorithms closely because their code is substantially aligned. However, unifying parameter values, adding Room/Plate selection, and implementing stereo/ping-pong may change behavior relative to each source engine's standalone defaults. The source-to-port matrix must distinguish unchanged DSP code from deliberate global-mixer adaptations and validate both.
+
+**Decision status: proposal only; not treated as approved until the user confirms.**
