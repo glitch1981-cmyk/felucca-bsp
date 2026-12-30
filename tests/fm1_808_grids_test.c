@@ -22,10 +22,11 @@ static void settings_all_on(grids_settings_t *s)
 int main(void)
 {
     fm1_808_grids_t grids;
-    fm1_808_track_t drums;
+    fm1_808_track_t drums, reference;
     grids_settings_t settings;
     float left[N], right[N], reverb[N], delay[N];
-    int i, nonzero = 0, bad = 0;
+    float ref_left[N], ref_right[N], ref_reverb[N], ref_delay[N];
+    int i, nonzero = 0, identical = 1, bad = 0;
     uint8_t state;
 
     settings_all_on(&settings);
@@ -33,6 +34,7 @@ int main(void)
     settings.options.drums.y = 0u;
     settings.options.drums.randomness = 0u;
     fm1_808_track_init(&drums);
+    fm1_808_track_init(&reference);
     fm1_808_grids_init(&grids, &settings);
 
     state = fm1_808_grids_clock_pulse(&grids, &drums);
@@ -48,6 +50,14 @@ int main(void)
     }
     bad += check("mapped GRIDS hits render nonzero stereo 808 audio", nonzero);
 
+    (void)fm1_808_track_trigger(&reference, D8_BD, D8_VEL_NORMAL);
+    (void)fm1_808_track_trigger(&reference, D8_CH, 1.0f);
+    (void)fm1_808_track_render(&reference, ref_left, ref_right, ref_reverb, ref_delay, N);
+    for (i = 0; i < N; ++i)
+        if (left[i] != ref_left[i] || right[i] != ref_right[i] ||
+            reverb[i] != ref_reverb[i] || delay[i] != ref_delay[i]) identical = 0;
+    bad += check("BD/SD/HH routing and full HH accent exactly match direct 8W8 triggers", identical);
+
     state = fm1_808_grids_clock_pulse(&grids, &drums);
     bad += check("second 24-PPQN pulse does not repeat step-zero hits", state == 0u);
     state = fm1_808_grids_clock_pulse(&grids, &drums);
@@ -55,5 +65,30 @@ int main(void)
                  state == 0u && grids_step(&grids.core) == 1u);
     bad += check("invalid settings are rejected without changing the generator",
                  fm1_808_grids_set_settings(&grids, 0) == -1);
+
+    /* Euclidean bits 3..5 are reset markers, not accents. Compare the
+     * adapter output against three ordinary 8W8 velocity-floor triggers. */
+    settings_all_on(&settings);
+    settings.mode = GRIDS_MODE_EUCLIDEAN;
+    settings.options.euclidean_length[0] = 56u;
+    settings.options.euclidean_length[1] = 56u;
+    settings.options.euclidean_length[2] = 56u;
+    settings.density[0] = settings.density[1] = settings.density[2] = 32u;
+    fm1_808_track_init(&drums);
+    fm1_808_track_init(&reference);
+    fm1_808_grids_init(&grids, &settings);
+    state = fm1_808_grids_clock_pulse(&grids, &drums);
+    bad += check("Euclidean trigger/reset mask matches the original LUT", state == 0x3fu);
+    (void)fm1_808_track_trigger(&reference, D8_BD, D8_VEL_NORMAL);
+    (void)fm1_808_track_trigger(&reference, D8_SD, D8_VEL_NORMAL);
+    (void)fm1_808_track_trigger(&reference, D8_CH, D8_VEL_NORMAL);
+    (void)fm1_808_track_render(&drums, left, right, reverb, delay, N);
+    (void)fm1_808_track_render(&reference, ref_left, ref_right, ref_reverb, ref_delay, N);
+    identical = 1;
+    for (i = 0; i < N; ++i)
+        if (left[i] != ref_left[i] || right[i] != ref_right[i] ||
+            reverb[i] != ref_reverb[i] || delay[i] != ref_delay[i]) identical = 0;
+    bad += check("Euclidean reset markers never boost 808 velocity", identical);
+
     return bad ? 1 : 0;
 }
