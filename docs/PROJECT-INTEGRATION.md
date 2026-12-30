@@ -67,3 +67,20 @@ Felucca is not a drop-in UI library: `core.h` defines a four-part track model an
 ## Provenance
 
 The TR-808 prototype imports GPL-3.0-only code and contains third-party attribution in `dsp/drum808.h` and `dsp/DRUM808-NOTICE.md`. Preserve upstream notices and review redistribution obligations before producing a distributable firmware package. GRIDS source provenance and licence must be checked before import.
+
+
+## Current implementation status — 2026-12-30
+
+The target branch now contains the following additional DSP work:
+
+- `dsp/grids/`: original Mutable Instruments Grids C core and resource tables, including the 5×5 drum-map data and full 1024-entry Euclidean LUT. Source attribution and the separate GPL-3.0-or-later notice are retained in `dsp/GRIDS-NOTICE.md`.
+- `dsp/fm1_808_grids.c/.h`: a block-safe trigger adapter. Its caller supplies one 24-PPQN clock pulse at a time, outside the 808 render call. The three Grids lanes map to 8W8 BD, SD and closed HH. DRUMS accent bits map to the 8W8 full-accent velocity; ordinary and Euclidean hits use `D8_VEL_NORMAL`. Euclidean reset markers are not interpreted as accents.
+- `tests/grids_core_test.c`: deterministic checks of the original drum-map/LFSR and Euclidean core behavior.
+- `tests/fm1_808_grids_test.c`: verifies the step-zero trigger mask, pulse phase and nonzero audio through the 808 render path.
+- `tests/run_fm1_808_grids_test.sh` is now included in the TR-808 DSP smoke workflow.
+
+Verification boundary:
+- The standalone GRIDS core CI run on commit `d6f6f55` completed successfully.
+- The existing TR-808 DSP smoke workflow on that commit completed successfully.
+- The new combined 808+GRIDS adapter test and its updated workflow have been committed after that run, but a CI execution for the latest adapter commit has not yet been observed. Do not treat the adapter test as passed until that run is available.
+- The application-level Felucca integration, independent internal/MIDI clock scheduler, live UI, persistent settings, target audio timing and flashable `.fwsc` are still outstanding. The existing Felucca application is a separate source tree whose BSP submodule is pinned to an older BSP commit; this BSP branch alone is not yet a complete application build.
