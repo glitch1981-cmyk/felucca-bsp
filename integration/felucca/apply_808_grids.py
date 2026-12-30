@@ -129,7 +129,12 @@ static void grids_clock_pulse(void)
      * third pulse still completes the current step's swung duration. */
     grids_phase_to_next = grids_pulse_interval(step);
 }'''
-new_pulse = '''static void grids_clock_pulse(void)
+new_pulse = '''static uint32_t grids_hit_velocity(uint8_t state, uint32_t part)
+{
+    return grids_state.settings.mode == GRIDS_MODE_DRUMS && (state & (1u << (part + 3u))) ? 127u : 96u;
+}
+
+static void grids_clock_pulse(void)
 {
     uint32_t step = grids_step(&grids_state);
     /* Keep the original phase running while OFF, but never fire the 808. */
@@ -149,6 +154,20 @@ patch(
     "    fm1_808_track_init(&fm1_808);\n"
     "    fm1_audio_init(abuf, HALF_WORDS, isr_alnk0, 3);",
     "808 startup initialization"
+)
+
+patch(
+    "tests/hostsim.c",
+    '    song.master_q12 = 4096;\\n}',
+    '    song.master_q12 = 4096;\\n    fm1_808_track_init(&fm1_808);\\n}',
+    "hostsim 8W8 state reset"
+)
+
+patch(
+    "tests/hostsim.c",
+    '    FILE *w = fopen(out, "wb");\\n    if (getenv("SECS"))',
+    '    FILE *w = fopen(out, "wb");\\n    fm1_808_track_init(&fm1_808);\\n    if (getenv("SECS"))',
+    "hostsim 8W8 startup initialization"
 )
 
 patch(
