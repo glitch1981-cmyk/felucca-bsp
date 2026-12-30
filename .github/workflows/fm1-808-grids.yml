@@ -1,6 +1,7 @@
 name: FM-1 808 + GRIDS integration test
 
 on:
+  workflow_dispatch:
   push:
     paths:
       - "dsp/drum808.*"
