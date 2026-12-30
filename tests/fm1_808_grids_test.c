@@ -48,7 +48,12 @@ int main(void)
     }
     bad += check("mapped GRIDS hits render nonzero stereo 808 audio", nonzero);
 
-    bad += check("second pulse does not retrigger the step",
-                 fm1_808_808_grids_clock_pulse == 0);
+    state = fm1_808_grids_clock_pulse(&grids, &drums);
+    bad += check("second 24-PPQN pulse does not repeat step-zero hits", state == 0u);
+    state = fm1_808_grids_clock_pulse(&grids, &drums);
+    bad += check("third pulse advances the original three-pulse step phase",
+                 state == 0u && grids_step(&grids.core) == 1u);
+    bad += check("invalid settings are rejected without changing the generator",
+                 fm1_808_grids_set_settings(&grids, 0) == -1);
     return bad ? 1 : 0;
 }
