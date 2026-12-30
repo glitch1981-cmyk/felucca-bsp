@@ -1,0 +1,29 @@
+name: FM-1 808 + GRIDS integration test
+
+on:
+  push:
+    paths:
+      - "dsp/drum808.*"
+      - "dsp/fm1_808_track.*"
+      - "dsp/fm1_808_grids.*"
+      - "dsp/grids/**"
+      - "tests/fm1_808_grids_test.c"
+      - "tests/run_fm1_808_grids_test.sh"
+      - ".github/workflows/fm1-808-grids.yml"
+  pull_request:
+    paths:
+      - "dsp/drum808.*"
+      - "dsp/fm1_808_track.*"
+      - "dsp/fm1_808_grids.*"
+      - "dsp/grids/**"
+      - "tests/fm1_808_grids_test.c"
+      - "tests/run_fm1_808_grids_test.sh"
+      - ".github/workflows/fm1-808-grids.yml"
+
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and run 808 + GRIDS integration regression
+        run: sh tests/run_fm1_808_grids_test.sh
