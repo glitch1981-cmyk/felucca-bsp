@@ -368,3 +368,40 @@ Reference repository: https://github.com/charlesvestal/fm1-x0x
 - Preferred architecture direction, pending source-level event-routing implementation study, clock/MIDI ownership analysis, memory/CPU budget and complete license audit.
 - Breakbeat is not part of the required product scope; decide whether to remove it after its dependencies are mapped.
 - No firmware source has been modified and no build or target test has been run. All project changes remain restricted to branch `808`.
+
+ 
+## X0X source-level event-routing audit — pinned snapshot 71ecee9 (2026-12-30)
+
+Reference: `charlesvestal/fm1-x0x`, commit `71ecee94916d5b3b7f498083303d015361fe338d`. Files inspected: `firmware/src/app/engine.c`, `firmware/src/app/engine.h`, `firmware/src/seq/sequencer.c`, `firmware/src/seq/sequencer.h`, and `firmware/src/midi_uart.c`. Static source inspection only.
+
+### Verified native event path
+
+- `engine_render()` calls `drain()`, then `motion_tick()`, then `seq_advance(&seq, ..., &SINK)` before and between render segments. Sequencer progression is inside the audio render path, not an independently scheduled foreground task.
+- The native sink is a single static `seq_sink_t SINK` in `engine.c`, with callbacks `s_drum_seq`, `s_bon`, `s_boff`, `s_brk`, `s_brkstop`, `s_midi`, and `s_step`.
+- `s_drum_seq` applies native probability and calls `s_drum`; `s_drum` directly triggers 9W9 or 8W8. `s_bon`/`s_boff` directly trigger the corresponding Open303 voice. `s_midi` forwards sequencer MIDI output. `s_step` updates the UI playhead and motion lanes.
+- The sequencer maintains per-track position, step deadlines, bass gate-off deadlines, sounding flags, pattern/song state, swing and direction. `seq_advance()` also handles internal/external clock selection, Start/Continue/Stop/Sync, clock timeout and MIDI clock output.
+- `do_stop()` releases native 303 gates through the sink and stops break playback. `bass_release()` is the native 303 gate-off path. Suppressing note-on callbacks without preserving gate-off handling risks stuck notes.
+
+### Other event paths that bypass the native sink
+
+- Main-loop commands enter a single-producer/audio-consumer command queue. `drain()` dispatches `C_DRUM` directly to `s_drum()`, `C_BON`/`C_BOFF` directly to Open303 note-on/off, and `C_BRK` to the break player. Public `engine_drum()`, `engine_bass_on()`, and `engine_bass_off()` APIs therefore bypass `SINK`.
+- MIDI input is drained from the platform MIDI queue inside `drain()`. `midi_in()` directly calls `seq_ext_clock()`, `seq_start()`, `seq_continue()`, and `seq_stop()` for realtime messages. It also directly triggers 909/808 hits and 303 notes on configured MIDI channels; these paths do not pass through `SINK`.
+- TRS MIDI UART feeds the same MIDI input queue as USB MIDI. The inspected source comment documents PH8/UART1 RX at 31,250 baud and realtime Start/Continue/Stop/Clock handling. Both input transports therefore reach the same engine-side MIDI handler in this snapshot.
+
+### Implications for dual modes
+
+- `SINK` is a useful interception point for native sequencer-originated events, but it is not a complete event arbiter.
+- Suppressing sink callbacks while continuing `seq_advance()` would still advance native playheads, patterns/song state, swing deadlines, gate timers and native transport/MIDI-clock behavior. That conflicts with the current default proposal to freeze native sequencer progression.
+- To freeze native state, the render path must avoid advancing the native sequencer while Generative Mode owns transport, or explicitly snapshot/restore all affected runtime state. Skipping `seq_advance()` is the simpler direction to investigate, but native MIDI transport requests and gate cleanup must first be reconciled.
+- Mode transition must occur at a defined audio-block boundary and release currently sounding native 303 notes before native advancement is suspended.
+- Native MIDI note input currently targets engines directly. Product behavior must decide whether incoming MIDI notes remain playable in Generative Mode, are routed to generators, or are blocked.
+- Native step/motion callbacks and MIDI note/clock output are coupled to sequencer advancement. If Generative Mode freezes the sequencer, its playhead and motion lanes stop; global MIDI clock output then needs an explicitly assigned transport owner.
+- The audio renderer continues rendering sound engines and mixer independently of event generation. Initial mode work should focus on event/transport ownership, not replacing DSP render stages.
+
+### Current conclusion and next audit
+
+The dual-mode architecture remains feasible in principle and has a concrete native interception point, but correct exclusivity requires an arbiter covering native sink callbacks, queued/manual engine commands, MIDI note input and generator dispatch. MIDI transport must be assigned separately.
+
+Next: enumerate all callers of `engine_drum()`, `engine_bass_on()`, `engine_bass_off()` and transport APIs; trace queue overflow/order; inspect native UI play/record/key paths and project-load/restore behavior; then specify the arbiter state machine and transition cleanup. Clock owner, generator scheduling, Grids/Marbles gate semantics and external MIDI routing remain unresolved.
+
+No firmware source was modified. No build, simulator scenario, audio test or hardware test was run.
