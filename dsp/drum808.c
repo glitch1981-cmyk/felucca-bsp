@@ -257,8 +257,7 @@ static float d8_exp2_cr(float x)
     n = d8_round_half_up_i32(x);
     f = d8_fraction_from_i32(x, n);               /* exact, integer IEEE-754 path */
     r = ff_tprod(f, k_ln2.hi);
-    r.lo += f * k_ln2.lo;
-    r = ff_qsum(r.hi, r.lo);
+    r = ff_add(r, ff_tprod(f, k_ln2.lo));
     s = k_ifact[11];
     for (k = 10; k >= 0; k--)
         s = ff_add(ff_mul(s, r), k_ifact[k]);
