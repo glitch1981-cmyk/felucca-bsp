@@ -501,3 +501,23 @@ The user clarified and superseded the earlier proposed SEQ-page repurposing:
 - The generator-first architecture decision remains confirmed. The previous note about reusing SEQ pages for generator controls is superseded and must not guide implementation.
 
 **Status:** UI placement and preservation constraint user-confirmed. No firmware source changed, built or hardware-tested. All project changes remain restricted to branch `808`.
+
+
+## X0X SEQ / drum-voice UI inspection (2026-12-30)
+
+Inspected pinned X0X snapshot `71ecee94916d5b3b7f498083303d015361fe338d`, source `firmware/src/app/ui.c`, plus `docs/MANUAL.md`.
+
+### Verified distinction: drum voice selection vs SEQ parameters
+
+- `ALGORITHM` selects the part (909, 808, 303A, 303B, BREAK).
+- On drum-part screens, the 11 black keys select the individual drum voice/track (909: BD, SD, LT, MT, HT, RS, CP, CH, OH, CR, RD; 808 uses its own corresponding voice set). The selected voice is stored in `ui.sel[ui.part]`.
+- `SEQ` is contextual to the selected part. For 909 and 808, its current page is named `SEQUENCE` and exposes only the pattern-step `LENGTH` and `RATE` controls. White keys show/edit the selected voice's steps; the black keys continue to identify/select drum tracks.
+- The individual drum voice's synthesis parameters are on the part's sound/`EDIT` view, not the 909/808 `SEQ` parameter page. The code's `track_page()` identifies those sound pages as the selected track's own sound controls; the `KIT` page is separate.
+- Therefore it is accurate to say SEQ participates in the selected-voice workflow, but it is not itself the main 909/808 sound-parameter editor. The workflow spans part selection, black-key voice selection, SEQ step controls and EDIT sound controls.
+
+### Architecture/UI implication
+
+- Preserve the existing ALGORITHM part selection, black-key drum-voice selection, and existing page/encoder interaction conventions.
+- The generator page placement remains **ARP**, as the user specified; do not put Grids/Marbles controls on SEQ.
+- The exact fate of the SEQ page's native pattern LENGTH/RATE and white-key step-editing functions must be reconciled with the confirmed removal of Native Sequencer playback. Do not silently delete or repurpose these controls: determine which controls remain meaningful for generator clock/stream configuration and present a concrete mapping for review before UI implementation.
+- No UI or firmware source was modified. This is source inspection only; no build or hardware test was run.
