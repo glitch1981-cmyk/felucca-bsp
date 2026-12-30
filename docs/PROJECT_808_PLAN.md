@@ -1,0 +1,113 @@
+# 808 Project — Master Plan and Work Log
+
+**Working branch:** `808`  
+**Repository:** `glitch1981-cmyk/felucca-bsp`  
+**Rule:** all project changes, tests, and commits stay on branch `808`. Do not modify `main`, other branches, or create a PR/merge unless explicitly requested.
+
+This document is the single progress index for the project. Update it when a phase changes status or a decision is confirmed. Keep detailed technical findings in focused documents under `docs/`.
+
+## Product definition — agreed
+
+Build a multi-engine generative drum machine / dual acid voice instrument on the FM-1 BSP. Port the selected source implementations faithfully to the target engine and Felucca-derived UI. The selected source projects are the technical references; **analog hardware A/B comparison is not required**.
+
+“Faithful port” means preserve source algorithms, behavior, modes, parameters, defaults, parameter curves and interactions, timing, triggers, gates, resets, retrigger, slide, tie, accent, and DSP signal/state structure. Do not silently omit source features. Where target precision, sample rate, or floating-point behavior forces differences, document and quantify them rather than claiming bit identity.
+
+### Agreed generator topology
+
+- **Grids A:** one software instance, three trigger channels, assigned only to TR-909 voices.
+- **Grids B:** a second independent software instance, three trigger channels, assigned only to TR-808 voices.
+- Each Grids instance has independent enable/disable and voice assignments. Preserve the source 2-D rhythm maps, X/Y blending/interpolation, density, randomness/Chaos, accents, clock/reset and swing behavior.
+- **One shared Marbles engine** serves two independent TB-303 streams: TB-303 A and TB-303 B. Do not instantiate two full Marbles engines. Preserve the original common random-source/algorithmic resources while maintaining independent per-303 sequence state and event output. Determine and document which controls are shared and which are per voice.
+- Preserve relevant Marbles T/X/Y streams, quantization/scales, Deja Vu and source modes (including Bernoulli, Clusters, Drums, Divider and Markov) in the dual-303 adaptation.
+
+### Agreed sound engines
+
+- TR-808: selected **8W8** source implementation.
+- TR-909: selected **9W9** source implementation (hybrid analog synthesis + samples).
+- TB-303 A and B: two independent sound-engine instances based on **Open303**.
+- Do not port the Felucca custom drum engine as a substitute for 8W8/9W9.
+- Open303 sequencing is not used; Marbles is the agreed generative source. Audit all other Open303 DSP features before deciding how they are exposed.
+
+### Clock, effects, modulation and UI
+
+- One global Master Clock: BPM and Swing are shared. Include Start/Stop/Reset/Tap Tempo. Research and confirm available external MIDI clock paths (USB/TRS) before specifying support.
+- Fixed FX scope: **Reverb** (Room and Plate, Decay/Damping/Mix, per-track send); **Delay** (Master Clock sync, Time/Feedback/Mix, Stereo/Ping-Pong); **Overdrive/Saturation** (Drive/Tone/Mix, soft/hard). Do not add other FX families without approval. The TB-303 voice filter is part of its engine, not a global FX.
+- No separate LFO subsystem. Motion comes from Grids, Marbles, accents/slides/density/chaos and the Master Clock.
+- Use Felucca as a UI/interaction reference, not as a drum-engine or sequencer-workflow source. Preserve access to every retained engine feature in the adapted UI.
+- Presets/storage are **not yet approved as a product requirement**; do not treat them as committed scope without confirmation.
+
+## Progress statuses
+
+Use only: **Не начато / В работе / На проверке / Завершено / Заблокировано**.
+
+| # | Phase | Status | Exit deliverable / acceptance criteria |
+|---|---|---|---|
+| 1 | FM-1 BSP and hardware audit | **В работе** | Verified audio/DMA callback and deadline; sample format/rate; LCD/input/ADC ownership; timer behavior; MIDI and connector paths; memory map, linker, stack/heap, flash/RAM; toolchain/build procedure; known hardware limitations documented. |
+| 2 | Source specifications and licensing | **В работе** | Per-file/source-revision inventory for Grids, Marbles, 8W8, 9W9, Open303 and required assets; exact licenses/notices/attribution obligations; complete parameter/mode/state/event/DSP maps; unresolved items explicitly listed. |
+| 3 | Firmware architecture and module APIs | Не начато | Written module boundaries, data flow, clock/event model, audio-thread rules, ownership, memory budget, interfaces and failure handling approved before implementation. |
+| 4 | Generators: Grids and shared Marbles | Не начато | Two isolated Grids instances mapped to 909/808; one Marbles engine feeding two independent 303 event streams; deterministic host tests cover all source modes and event semantics. |
+| 5 | Sound engines: 8W8, 9W9, dual Open303 | Не начато | Faithful source ports; all source functions and controls accounted for; deterministic reference tests; sample assets and their rights resolved; CPU/RAM/flash costs measured. |
+| 6 | Mixer, routing and clock integration | Не начато | Stable voice-to-channel routing, shared Master Clock, per-track level/pan/send as specified, event scheduling and no cross-engine state leakage; timing tests pass. |
+| 7 | Agreed FX implementation | Не начато | Reverb Room/Plate, clocked Delay with Stereo/Ping-Pong, Overdrive/Saturation; parameter mapping and signal order documented; real-time budget met. |
+| 8 | Felucca-derived UI and control mapping | Не начато | Screen/navigation map; every retained source parameter and mode reachable; encoder/button behavior documented; no inaccessible or silently omitted features. |
+| 9 | Integration, target performance and reliability | Не начато | Target build verified with the actual toolchain; measured worst-case audio load, memory headroom, DMA underruns, input/MIDI timing; soak and stress tests pass. |
+| 10 | Final validation and release readiness | Не начато | Reference-vs-port regression suite passes; documented numeric deviations; license/NOTICE package complete; known limitations and reproducible build/test instructions recorded. |
+
+## Phase gates — do not skip
+
+1. **No implementation before phases 1 and 2 are closed.** Hardware constraints and exact source/licensing requirements must be known first.
+2. Phase 3 architecture must be reviewed against the measured target budget before coding the engines.
+3. Generator and sound-engine ports must have host-side reference tests wherever source code can be built on host.
+4. Do not claim a successful FM-1 build until it has actually been run with the correct JieLi toolchain and AC79 SDK.
+5. Do not assume CPU1, accelerators, or a nominal 44.1 kHz rate solve performance constraints; benchmark on the target.
+6. All source-derived features must be accounted for in the source-to-port matrix and UI map.
+
+## Validation standard — agreed
+
+No analog-hardware comparison is planned. The selected original source implementations are the reference.
+
+- Build a host reference harness from the pinned source revisions where feasible.
+- Use identical parameter streams, clock, triggers, resets and deterministic random seeds.
+- Compare generator events and timestamps, velocity/accent/gate/slide/tie behavior, random sequences and state transitions.
+- Compare DSP outputs and internal state where observable; use time-domain and spectral metrics with identical sample rate/precision where possible.
+- Exercise every mode, parameter boundary, default, parameter curve and cross-parameter interaction.
+- Run the same tests on FM-1 and document differences caused by sample rate, precision, floating point, compiler and target constraints. Do not promise bit-for-bit identity unless demonstrated.
+- Keep regression fixtures and test instructions with the project.
+
+## Known BSP facts and constraints (audit notes)
+
+- FM-1 audio path: stereo signed Q23 in interleaved int32 L/R, DMA double buffering, ALNK0 I2S to external codec. Nominal 44.1 kHz; documented clock division yields approximately 44,117.647 Hz. Stock audio PLL must not be retuned.
+- Audio DMA ownership and half-buffer sizing must be respected; underrun behavior can repeat stale samples, so explicit deadline/underrun instrumentation is required.
+- LCD: ST7789, 240×240 RGB565; drawing/transfer is blocking and there is no full-framebuffer driver.
+- Input: 11×6 diode matrix via 2×74HC595; buttons/keys/encoders/LEDs; scan is 10 kHz, one column per tick, with debounce. ADC is shared with input scanning; do not concurrently read it from the main loop while scan owns it.
+- TIMER4 is a free-running 24 MHz counter; wrap is about 178.9 s. Use unsigned-difference timing.
+- COPEX math/FFT/vector resources share registers and allow one task at a time. Do not assume accelerators are faster; benchmark.
+- CPU1 is experimental; do not rely on the second core until independently proven stable.
+- Full combined load (two Grids, one Marbles, 8W8, 9W9, two Open303 voices and FX) has not yet been benchmarked.
+- A target build has not yet been verified for this project.
+
+## Source references currently selected
+
+Pin exact commits and per-file licensing in the phase-2 source inventory before porting.
+
+- Grids / Marbles: https://github.com/pichenettes/eurorack/tree/f4cfa7697095a28d292bff758beb51deb49b5a86
+- 8W8: https://github.com/athousanddetails/schwung-8W8
+- 9W9: https://github.com/athousanddetails/schwung-9W9
+- Open303: https://github.com/RobinSchmidt/Open303
+- Felucca UI reference: https://github.com/hugelton/Felucca
+
+**Licensing is a release gate.** In particular, verify the exact Grids/Marbles file-level license split, the 8W8/9W9 additional NOTICE conditions, and the independent rights for 9W9 sample assets. Do not assume a repository-level license automatically covers every asset.
+
+## Immediate next actions
+
+1. Finish the FM-1 audit: inspect `docs/BOARD_IO.md`, linker scripts and memory map, build scripts/toolchain requirements, USB/MIDI and TRS jack routing; record exact findings.
+2. Close source licensing: inspect exact Grids/Marbles files at the pinned commit and confirm applicable license; inspect 8W8/9W9 NOTICE and each bundled sample's provenance/license.
+3. Complete source-to-port matrices for Open303, 8W8 and 9W9: controls/defaults/ranges/curves, processing order, state, trigger/retrigger/choke behavior, and any source features not yet mapped.
+4. Publish the architecture/API proposal and measured resource budget.
+5. Only after phase gates 1–3, begin implementation.
+
+## Work log
+
+- Initial project scope and topology recorded from the user's confirmed decisions.
+- Existing BSP review indicates substantial hardware documentation and tests already exist; their presence is not proof that this project's firmware builds or meets real-time load.
+- Branch `808` confirmed present. At the time this plan was created, its head was `5e54988edf17cb2c189de1c1abbfcbbc92541824`.
