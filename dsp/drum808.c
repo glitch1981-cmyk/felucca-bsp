@@ -197,28 +197,6 @@ static int32_t d8_round_half_up_i32(float x)
     return neg ? -(int32_t)whole : (int32_t)whole;
 }
 
-/* Exact IEEE-754 encoding for the small integer range [-127, 127], without
- * invoking the target's unavailable __floatsisf conversion helper. */
-static float d8_i32_to_float(int32_t x)
-{
-    fm_bits_t b;
-    uint32_t mag, msb = 0u, t;
-    if (x < 0)
-        mag = (uint32_t)(-(x + 1)) + 1u;
-    else
-        mag = (uint32_t)x;
-    if (mag == 0u) {
-        b.u = 0u;
-        return b.f;
-    }
-    t = mag;
-    while (t >>= 1)
-        msb++;
-    b.u = (x < 0 ? 0x80000000u : 0u) | ((msb + 127u) << 23) |
-          ((mag << (23u - msb)) & 0x7fffffu);
-    return b.f;
-}
-
 /* Exact x - n for the bounded range [-126,127], where n is the
  * nearest integer with ties toward +infinity. Build the fractional result
  * from the significand so no unavailable soft-float subtraction is emitted. */
