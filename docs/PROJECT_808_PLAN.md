@@ -162,3 +162,38 @@ Status remains **В работе**; this is a source/documentation audit, not a 
 - **Memory:** exact free SRAM remains unresolved; phase 1 stays open.
 - **Build:** expected compiler/SDK versions are pinned/documented, but actual toolchain presence and successful target compilation remain unverified.
 
+
+
+## Phase 2 source and licensing audit — first confirmed results (2026-12-30)
+
+### Grids and Marbles: the license split is file-level and materially different
+
+Pinned upstream revision: `pichenettes/eurorack` at `f4cfa7697095a28d292bff758beb51deb49b5a86`.
+
+- The upstream README states AVR projects are GPL-3.0 and STM32F projects are MIT. This is not a blanket MIT grant for every module in the repository.
+- The selected Grids implementation is the AVR-oriented source: `grids/clock.cc`, `grids/grids.cc` and `grids/pattern_generator.cc` carry explicit GPL-3.0-or-later headers. The implementation includes AVR-specific EEPROM/PROGMEM and avrlib dependencies. Therefore the Grids code selected for a faithful port is **GPL-3.0-or-later**, not MIT.
+- The selected Marbles core is the STM32F implementation: `marbles/marbles.cc`, `marbles/random/t_generator.cc`, `marbles/random/x_y_generator.cc` and `marbles/random/random_sequence.h` carry explicit MIT headers. The source uses STM32F4/stmlib infrastructure. The audited Marbles files are **MIT**, subject to preserving their copyright and license notice.
+- Do not copy Grids' AVR hardware/UI/EEPROM shell wholesale. Port the algorithmic core while keeping its GPL obligations and replace platform-specific dependencies with FM-1 adapters. Confirm every additional included Grids resource/header before implementation; this is not yet a complete transitive file inventory.
+
+**Project consequence:** the planned Grids port introduces GPL-3.0-or-later code into the firmware. Before public binary distribution, confirm the product's distribution model and corresponding-source delivery obligations. This is a legal/product release gate, not a reason to mislabel the source as MIT.
+
+### 8W8 and 9W9: GPL-3.0 plus explicit section-7 terms
+
+- Both selected repositories declare GPL-3.0 and provide a separate `NOTICE` with additional GPLv3 section-7 terms.
+- Attribution must remain exactly:
+  - `8W8 by A Thousand Details - https://github.com/athousanddetails/schwung-8W8`
+  - `9W9 by A Thousand Details - https://github.com/athousanddetails/schwung-9W9`
+- Their NOTICE requires the attribution in source, documentation and appropriate legal notices/credits, and requires modified versions to be marked as changed and not presented as the original or as endorsed by A Thousand Details. Preserve source copyright notices.
+- 8W8 README describes 16 synthesized voices and no sample assets. Its code has explicit GPL-3.0/additional-terms notices.
+- 9W9 README describes synthesized kick/snare/toms/rim/clap and bundled sampled hats/ride/crash. The WAV assets are separate binary files; the repository NOTICE/README inspected so far does not establish their independent provenance or license. **Do not ship the 9W9 samples until their rights are verified** or the user explicitly chooses a separately cleared replacement/sample source. This is currently a release blocker for the 9W9 sample voices, not a reason to replace their DSP algorithm.
+- Both engines include extensive per-voice and master distortion/drive, send FX and other controls in their current upstream implementations. These are source features and must be included in the source-to-port matrix; they are not automatically the same as the project's separately agreed global FX scope. Any decision to preserve or omit embedded engine FX must be explicitly resolved before porting. Do not silently discard them.
+
+### Current phase 2 open items
+
+1. Complete transitive file-level license inventory for every Grids and Marbles source/header/resource copied or adapted, including stmlib dependencies.
+2. Verify 9W9 WAV sample ownership/license/provenance from the author or a license statement; no assumption from the code's GPL license.
+3. Inspect 8W8/9W9 exact parameter tables, defaults, ranges, curves, state serialization, per-voice signal order, choke and velocity/accent semantics.
+4. Pin exact commits for 8W8, 9W9 and Open303 (do not rely on moving `HEAD`); inspect Open303 file-level notices and feature map.
+5. Decide distribution/corresponding-source and legal-notice presentation for GPL-derived Grids, 8W8 and 9W9 code before release packaging.
+
+**Phase 2 status remains В работе.** These are verified source-header/NOTICE findings, not legal advice or a final license opinion.
