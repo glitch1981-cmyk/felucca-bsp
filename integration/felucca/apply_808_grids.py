@@ -158,15 +158,15 @@ patch(
 
 patch(
     "tests/hostsim.c",
-    '    song.master_q12 = 4096;\\n}',
-    '    song.master_q12 = 4096;\\n    fm1_808_track_init(&fm1_808);\\n}',
+    '    song.master_q12 = 4096;\n}',
+    '    song.master_q12 = 4096;\n    fm1_808_track_init(&fm1_808);\n}',
     "hostsim 8W8 state reset"
 )
 
 patch(
     "tests/hostsim.c",
-    '    FILE *w = fopen(out, "wb");\\n    if (getenv("SECS"))',
-    '    FILE *w = fopen(out, "wb");\\n    fm1_808_track_init(&fm1_808);\\n    if (getenv("SECS"))',
+    '    FILE *w = fopen(out, "wb");\n    if (getenv("SECS"))',
+    '    FILE *w = fopen(out, "wb");\n    fm1_808_track_init(&fm1_808);\n    if (getenv("SECS"))',
     "hostsim 8W8 startup initialization"
 )
 
