@@ -293,3 +293,47 @@ Do not silently strip the engine-native FX or silently add a global compressor. 
 The common buses can preserve the inspected 8W8/9W9 shared FX algorithms closely because their code is substantially aligned. However, unifying parameter values, adding Room/Plate selection, and implementing stereo/ping-pong may change behavior relative to each source engine's standalone defaults. The source-to-port matrix must distinguish unchanged DSP code from deliberate global-mixer adaptations and validate both.
 
 **Decision status: proposal only; not treated as approved until the user confirms.**
+
+## X0X platform-reuse investigation — exploratory, not yet adopted
+
+The user raised the possibility of using Charles Vestal's X0X firmware as the implementation foundation and integrating the project's agreed generators. Initial source review supports a serious feasibility study.
+
+Reference repository: https://github.com/charlesvestal/fm1-x0x
+
+### What X0X already provides
+
+- It is itself a Felucca fork for M-VAVE FM-1 and preserves/adapts the platform, loader, installer and storage.
+- Four relevant sound parts are already present: 9W9-based 909, 8W8-based 808, and two independent Open303-derived 303 voices. It additionally includes a breakbeat part.
+- A complete stereo audio engine, mixer, per-part/per-drum send controls, shared FX bus, master stage, USB MIDI/audio, project storage and substantial UI are present.
+- It has a host simulator for the whole application (UI, sequencer and engines), scripted scenarios, engine-vs-reference tests, profiling screens and an overload guard.
+- The audio render path is isolated from main-loop changes through a command queue; render stages are separately profiled.
+
+### Generator replacement concept
+
+- Keep X0X platform, audio engine, 8W8/9W9/Open303 DSP ports, mixer/master, USB and tested host/device infrastructure, subject to source audit and measured compatibility.
+- Replace or bypass X0X's conventional pattern sequencer and TB-3PO note generators as the primary rhythm/303 event sources.
+- Connect two independent Grids instances to the 909 and 808 trigger interfaces, retaining the agreed three-channel mapping per instance.
+- Connect the shared Marbles generator to the two independent Open303 voice states, retaining independent A/B event queues/sequence states.
+- Remove or disable the breakbeat part, song/pattern workflow, TB-3PO and other unneeded features only after a feature-by-feature dependency map. Preserve useful infrastructure such as host simulator, profiling, tests and recovery/update mechanisms.
+- Redesign the UI around Grids/Marbles controls and Felucca panel conventions rather than retaining X0X's step/pattern-first interaction model.
+
+### Critical cautions
+
+- This is not a drop-in generator plug-in: X0X's sequencer currently owns transport, pattern changes, swing, note events, automation/motion, MIDI routing and UI state. These responsibilities need explicit reassignment to Grids, Marbles and the global clock before removing it.
+- X0X currently uses a shared Reverb/Delay bus. That is an implementation choice, not a user-approved 808 requirement. The user's stated principle is independence and individuality; do not adopt shared FX merely because X0X uses them. Evaluate isolated per-engine/per-part FX and memory/performance alternatives.
+- X0X's own README labels it beta and warns that dense simultaneous patterns can reach its CPU limit. Its overload guard can reduce 303 oversampling and 808 tail quality. Do not treat this as proof that our target combination will meet real-time deadlines.
+- X0X uses its own optimized DSP ports and build-time assets. Compare its exact 8W8/9W9/Open303 revisions and modifications against the already pinned project sources, including numerical/output differences and all license obligations.
+- X0X is GPL-3.0-only and includes upstream GPL components plus separately licensed components/credits. Any derivative firmware distribution must comply with GPL-3.0-only and preserve required notices. Confirm compatibility of every proposed generator source and transitive dependency before choosing this baseline.
+- X0X's current public branch is a moving reference; pin a specific commit before any implementation decision.
+- No code has been copied or changed in the 808 firmware. This investigation does not change the agreed generator topology or authorize a platform migration.
+
+### Proposed decision gate
+
+1. Pin a current X0X commit and compare its platform/BSP changes against the existing Felucca BSP branch 808.
+2. Diff its 8W8, 9W9 and Open303 ports against the project's pinned source revisions; identify changes, tests and licensing.
+3. Map all X0X sequencing responsibilities and define exact Grids/Marbles integration APIs.
+4. Audit memory, DMA, CPU profiling, dual-core use and overload behavior against our target requirements.
+5. Estimate UI rewrite scope and identify which X0X UI/platform components can be retained.
+6. Compare two paths: (A) port X0X infrastructure into the existing 808 branch, or (B) use X0X as a new implementation base while preserving the 808 product specification and its history. No branch migration, merge, or code implementation until the user explicitly approves.
+
+**Status:** exploratory architecture option; not adopted. The existing 808 project plan and all previous product decisions remain authoritative.
