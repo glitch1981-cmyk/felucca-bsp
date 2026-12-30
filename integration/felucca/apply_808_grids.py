@@ -150,6 +150,16 @@ static void grids_clock_pulse(void)
 }'''
 patch("firmware/src/seq.c", old_pulse, new_pulse, "GRIDS-to-808 trigger route")
 
+# Expose the production velocity helper to grids_test.c. The test includes
+# hostsim.c, but exporting the symbol also keeps this check valid if hostsim
+# is later split into separate translation units.
+patch(
+    "firmware/src/seq.c",
+    "static uint32_t grids_hit_velocity(",
+    "uint32_t grids_hit_velocity(",
+    "GRIDS velocity helper used by host regression"
+)
+
 patch(
     "firmware/src/audio.c",
     "    fm1_audio_init(abuf, HALF_WORDS, isr_alnk0, 3);",
