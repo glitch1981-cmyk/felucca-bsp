@@ -33,7 +33,10 @@ patch(
     "firmware/src/felucca.c",
     '#include "voice.c"\n#include "slicer.c"',
     '#include "voice.c"\n'
+    '/* Namespace 8W8 private symbols that collide in Felucca\'s unity build. */\n'
+    '#define sd_reset d8_sd_reset\n'
     '#include "../bsp/dsp/drum808.c"\n'
+    '#undef sd_reset\n'
     '/* Keep 8W8 parameter-table macros out of Felucca\'s unity translation unit. */\n'
     '#undef PP\n'
     '#undef P_DRIVE\n'
