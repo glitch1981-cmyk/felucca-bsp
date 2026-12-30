@@ -454,3 +454,36 @@ Do not remove useful UI live audition, MIDI input, sound-engine command queue, a
 7. Update host simulator and regression tests so the generator-first runtime can be validated without native pattern fixtures.
 
 **Status:** strategic recommendation only; not an implementation authorization. User confirmation is required before changing the previously documented dual-mode preferred direction. No firmware code changed, built or tested.
+
+
+## User-confirmed architecture direction — generator-first / SEQ becomes generator UI (2026-12-30)
+
+The user confirmed the recommendation to remove the Native Sequencer as a product subsystem and make generative operation the primary architecture.
+
+### Confirmed product/UI direction
+
+- Remove the conventional Native Sequencer product workflow (pattern/song playback and its editing workflow) after completing the dependency and data-migration audit.
+- Retain the **SEQ** navigation area as the dedicated generator-control section; do not delete the section merely because native sequencing is removed.
+- Reuse the freed SEQ pages/navigation space for generator pages and controls:
+  - Grids A → TR-909;
+  - Grids B → TR-808;
+  - shared Marbles engine with independent A/B event streams → Open303 A and Open303 B;
+  - global generator/clock controls where appropriate.
+- The SEQ section is therefore redefined from a pattern sequencer interface into a generative sequencer/control interface. Exact page layout, parameter grouping, encoder focus and navigation remain to be designed in the UI architecture phase.
+- The intended benefit is to remove obsolete pattern/song runtime and UI overhead and make room for the generator controls. Any RAM, Flash, CPU or UI-space savings are expected opportunities, **not measured results**; quantify them after dependency mapping and target profiling.
+
+### Required replacement infrastructure and cautions
+
+- Keep a compact Master Transport/Clock service for BPM, Swing policy, Start/Stop/Reset, tap tempo, internal/external clock ownership and MIDI clock handling.
+- Preserve event-aligned audio rendering, but source automatic instrument events from Grids/Marbles queues/deadlines rather than pattern playback.
+- Decide motion-lane disposition (remove or redesign as generator-sourced modulation) during dependency mapping.
+- Remove TB-3PO/native bass pattern dispatch and pattern/song/arrangement UI/data only after all consumers, tests and project-storage migration requirements are mapped.
+- Preserve reusable audio/DSP, mixer/master, FX, platform, storage/update, MIDI and host-test infrastructure unless proven sequencer-specific.
+- Continue the full licensing, BSP/memory and architecture gates. This confirmation authorizes the generator-first direction, **not immediate firmware deletion or implementation**.
+
+### Status
+
+- Generator-first / Native Sequencer removal: **user-confirmed product direction**.
+- SEQ retained and repurposed for generator pages/controls: **user-confirmed UI direction**.
+- Dependency closure, migration plan, motion decision, exact page design and resource savings: **not yet completed**.
+- No firmware source changed, built or hardware-tested as part of this decision. All changes remain restricted to branch `808`.
