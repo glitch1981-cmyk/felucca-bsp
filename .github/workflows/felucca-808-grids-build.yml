@@ -6,7 +6,9 @@ on:
       - feature/custom-808-drum-prototype
     paths:
       - "dsp/**"
+      - "tests/**"
       - "integration/felucca/**"
+      - "docs/PROJECT-INTEGRATION.md"
       - ".github/workflows/felucca-808-grids-build.yml"
   workflow_dispatch:
 
