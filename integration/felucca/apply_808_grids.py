@@ -19,6 +19,13 @@ def patch(rel, old, new, label):
     path.write_text(text.replace(old, new, 1), encoding="utf-8")
 
 patch(
+    "tools/build.py",
+    '    flags = [*CFLAGS, *HAL_INC, "-Ifirmware/src", "-Ibuild/gen"]',
+    '    flags = [*CFLAGS, "-mcpu=r3", "-mfprev1", "-ffp-contract=off", *HAL_INC, "-Ifirmware/src", "-Ibuild/gen"]',
+    "FM-1 single-precision FPU compiler flags"
+)
+
+patch(
     "firmware/src/felucca.c",
     '#include "core.h"\n#include "engines.c"',
     '#include "core.h"\n'
