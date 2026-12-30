@@ -1,5 +1,7 @@
 name: Felucca FM-1 808 + GRIDS build
-# Triggered on the integration branch for a full firmware and host-regression run.\n# Re-run after unity-build symbol isolation.\n# Re-run after removing the soft-float compare dependency.
+# Triggered on the integration branch for a full firmware and host-regression run.
+# Re-run after unity-build symbol isolation.
+# Re-run after removing the soft-float compare dependency.
 
 on:
   push:
@@ -89,10 +91,11 @@ jobs:
           OBJDUMP="$HOME/.jieli/toolchain/common/bin/objdump"
           NM="$HOME/.jieli/toolchain/common/bin/nm"
           if [ -f app/build/felucca.o ] && [ -x "$OBJDUMP" ]; then
-            "$OBJDUMP" -dr app/build/felucca.o > app/build/diagnostics/felucca.o.dis
+            "$OBJDUMP" -d app/build/felucca.o > app/build/diagnostics/felucca.o.dis || true
+            "$OBJDUMP" -r app/build/felucca.o > app/build/diagnostics/felucca.o.relocs.txt || true
           fi
           if [ -f app/build/felucca.o ] && [ -x "$NM" ]; then
-            "$NM" -u app/build/felucca.o > app/build/diagnostics/felucca.o.undefined.txt
+            "$NM" -u app/build/felucca.o > app/build/diagnostics/felucca.o.undefined.txt || true
           fi
           for f in app/build/felucca.ll app/build/felucca_size.ll app/build/felucca.o; do
             if [ -f "$f" ]; then cp "$f" app/build/diagnostics/; fi
