@@ -79,6 +79,10 @@ jobs:
 
       - name: Build integrated FM-1 firmware package
         working-directory: app
+        # Bypass the LLVM-IR size pass for this diagnostic build; compile the unity unit
+        # directly at -Os to check whether the pass introduces the unresolved soft-float helper.
+        env:
+          FELUCCA_SIZE: "0"
         run: ./build.sh
 
       - name: Run Felucca host regression suite
