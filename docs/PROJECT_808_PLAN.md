@@ -337,3 +337,34 @@ Reference repository: https://github.com/charlesvestal/fm1-x0x
 6. Compare two paths: (A) port X0X infrastructure into the existing 808 branch, or (B) use X0X as a new implementation base while preserving the 808 product specification and its history. No branch migration, merge, or code implementation until the user explicitly approves.
 
 **Status:** exploratory architecture option; not adopted. The existing 808 project plan and all previous product decisions remain authoritative.
+
+
+## Architecture refinement — dual operating modes (2026-12-30)
+
+**User-proposed simplification:** retain the X0X conventional sequencer and pattern system. Add a mutually exclusive Generative Mode rather than deleting/replacing the sequencer.
+
+### Mode A — Native X0X
+- Existing X0X sequencer, patterns, song/motion workflow and native instrument event routing remain available and behave as before.
+- Breakbeat is not a required 808 product feature; its removal remains an option and must be evaluated separately from retaining the sequencer/pattern system.
+
+### Mode B — Generative
+- Selecting Generative Mode prevents the native sequencer from dispatching events to the 909, 808 and 303 sound engines.
+- Grids A dispatches events to 9W9/909; Grids B dispatches events to 8W8/808.
+- One Marbles engine supplies two independent event/sequence states to Open303-derived 303 A and B.
+- Existing X0X sound engines, audio render path, mixer/master and platform services remain in use.
+- Native patterns and sequencer data are retained; they are inactive as instrument event sources while Generative Mode owns event dispatch.
+
+### Required engineering design (not yet implemented)
+- Implement a single explicit event-source arbiter/ownership state so native sequencer and generators can never double-trigger an instrument.
+- Define mode-switch behavior at a safe transport/audio-block boundary: stop or hand off event generation deterministically, clear or preserve pending events by policy, and avoid stuck gates/notes.
+- Specify clock, start/stop/reset, swing, tempo and external MIDI-clock ownership in each mode. Reuse one master transport where possible, while preserving each generator's original timing semantics.
+- Define whether pattern playback position/state is frozen or continues silently while Generative Mode is active; default proposal is freeze native sequencer progression to avoid hidden state changes.
+- Ensure mode transitions send appropriate note-off/gate-low/all-sounds-off handling and restore the previous native sequencer state when returning to X0X Mode.
+- Keep UI mode indication explicit and expose generator pages only when Generative Mode is selected; preserve existing X0X pages in Native Mode.
+- Retain the previously stated independence of 303 A/B event states and instrument character. Do not assume that shared FX returns satisfy the desired instrument independence.
+
+### Status
+- This dual-mode approach supersedes the earlier assumption that the native sequencer and pattern system must be removed.
+- Preferred architecture direction, pending source-level event-routing implementation study, clock/MIDI ownership analysis, memory/CPU budget and complete license audit.
+- Breakbeat is not part of the required product scope; decide whether to remove it after its dependencies are mapped.
+- No firmware source has been modified and no build or target test has been run. All project changes remain restricted to branch `808`.
