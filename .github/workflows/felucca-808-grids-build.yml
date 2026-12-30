@@ -1,4 +1,5 @@
 name: Felucca FM-1 808 + GRIDS build
+# Triggered on the integration branch for a full firmware and host-regression run.
 
 on:
   push:
