@@ -151,9 +151,13 @@ static float d8_exp2_cr(float x)
     d8ff_t r, s;
     fm_bits_t b;
     int k;
-    if (x < -126.0f)
+    /* Compare IEEE-754 finite values by their ordered bit representation.
+     * This avoids pulling the unavailable soft-float __ltsf2 helper into
+     * the FM-1 image; the thresholds are exactly -126.0f and 127.0f. */
+    b.f = x;
+    if ((b.u & 0x80000000u) && (b.u & 0x7fffffffu) > 0x42fc0000u)
         return 0.0f;
-    if (x > 127.0f)
+    if (!(b.u & 0x80000000u) && (b.u & 0x7fffffffu) > 0x42fe0000u)
         x = 127.0f;
     n = fm_floorf(x + 0.5f);
     f = x - n;                                    /* exact */
