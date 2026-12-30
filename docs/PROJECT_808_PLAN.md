@@ -118,7 +118,6 @@ Pin exact commits and per-file licensing in the phase-2 source inventory before 
 Status remains **В работе**; this is a source/documentation audit, not a target validation.
 
 ### Confirmed from `docs/BOARD_IO.md`, linker example and build scripts
-
 - The DMA audio contract is stereo signed Q23 in interleaved int32 L/R. The physical frame period is 544 ticks of the 24 MHz reference (about 44,117.647 Hz). A 256-frame half-buffer is about 5.803 ms; the application must finish each refill inside that deadline, including interrupt latency.
 - The checked audio initializer validates SRAM range, alignment, capacity, sample-rate request, IRQ wrapper and stock PLL. Startup clears both halves. The driver itself does not convert float/PCM16, resample or saturate.
 - There is no built-in underrun silence/counter. DMA loops continuously; delayed refills can replay stale samples or race the DMA. Application-level timing/late-refill instrumentation is required.
@@ -237,8 +236,7 @@ Total bundled WAV size: 246,222 bytes. These are separate from the engine source
 ### Open303 source feature map — initial
 
 - Open303's `License.txt` states MIT and requires the copyright/license notice to be included in copies or substantial portions.
-- The core `Open303` voice exposes saw↔square waveform blend, tuning, cutoff, resonance, filter-envelope modulation, normal/accent decay and attack behavior, accent, output level, amplitude envelope sustain/decay/release, slide time and pitch bend.
-- Additional source controls include pre-filter HPF, feedback-loop HPF, post-filter HPF, square phase shift, and square-wave tanh-shaper drive/offset. These are part of the selected source's DSP API and must be accounted for rather than silently discarded.
+- The core `Open303` voice exposes saw↔square waveform blend, tuning, cutoff, resonance, filter-envelope modulation, normal/accent decay and attack behavior, accent, output level, amplitude envelope sustain/decay/release, slide time and pitch bend.- Additional source controls include pre-filter HPF, feedback-loop HPF, post-filter HPF, square phase shift, and square-wave tanh-shaper drive/offset. These are part of the selected source's DSP API and must be accounted for rather than silently discarded.
 - The source sets oscillator and main filter processing at **4× sample rate** in `setSampleRate`; the input/output path includes anti-alias filtering and additional pre/post shaping. Preserve the oversampling/filter order unless a measured target limitation forces an explicitly documented change.
 - The Open303 class includes an `AcidSequencer` (16 patterns, OFF/KEY_SYNC/HOST_SYNC, step length, note/octave/accent/slide/gate, key permissibility). The agreed product topology assigns generation to the single shared Marbles engine, not to two additional Open303 sequencers. Therefore the Open303 voice wrapper should keep its internal sequencer OFF and feed its note/gate/accent/slide events from Marbles. This is an explicit architecture exception; do not accidentally run both sequencers.
 - Each 303 must have independent voice DSP/envelope/filter/oscillator state. The shared Marbles engine must not imply shared Open303 voice state.
@@ -357,8 +355,7 @@ Reference repository: https://github.com/charlesvestal/fm1-x0x
 ### Required engineering design (not yet implemented)
 - Implement a single explicit event-source arbiter/ownership state so native sequencer and generators can never double-trigger an instrument.
 - Define mode-switch behavior at a safe transport/audio-block boundary: stop or hand off event generation deterministically, clear or preserve pending events by policy, and avoid stuck gates/notes.
-- Specify clock, start/stop/reset, swing, tempo and external MIDI-clock ownership in each mode. Reuse one master transport where possible, while preserving each generator's original timing semantics.
-- Define whether pattern playback position/state is frozen or continues silently while Generative Mode is active; default proposal is freeze native sequencer progression to avoid hidden state changes.
+- Specify clock, start/stop/reset, swing, tempo and external MIDI-clock ownership in each mode. Reuse one master transport where possible, while preserving each generator's original timing semantics.- Define whether pattern playback position/state is frozen or continues silently while Generative Mode is active; default proposal is freeze native sequencer progression to avoid hidden state changes.
 - Ensure mode transitions send appropriate note-off/gate-low/all-sounds-off handling and restore the previous native sequencer state when returning to X0X Mode.
 - Keep UI mode indication explicit and expose generator pages only when Generative Mode is selected; preserve existing X0X pages in Native Mode.
 - Retain the previously stated independence of 303 A/B event states and instrument character. Do not assume that shared FX returns satisfy the desired instrument independence.
@@ -498,26 +495,31 @@ The user clarified and superseded the earlier proposed SEQ-page repurposing:
 - Add a dedicated generator-control page under **ARP**, not under SEQ.
 - The ARP generator page will expose the agreed generator controls: Grids A (909), Grids B (808), and the shared Marbles engine with independent A/B event streams for Open303 A/B. Exact control layout and parameter mapping will be specified later while following the existing UI conventions.
 - Do not move existing ARP functions or alter existing encoder/button behavior without separate approval.
-- The generator-first architecture decision remains confirmed. The previous note about reusing SEQ pages for generator controls is superseded and must not guide implementation.
 
-**Status:** UI placement and preservation constraint user-confirmed. No firmware source changed, built or hardware-tested. All project changes remain restricted to branch `808`.
+## User-confirmed generator timing decision — remove native drum LENGTH/RATE (2026-12-30)
 
+The user confirmed that the legacy 909/808 SEQ-page `LENGTH` and `RATE` controls are not needed in the generator-first instrument. The generators themselves own rhythm structure, event density and timing behavior.
 
-## X0X SEQ / drum-voice UI inspection (2026-12-30)
+### Confirmed behavior
 
-Inspected pinned X0X snapshot `71ecee94916d5b3b7f498083303d015361fe338d`, source `firmware/src/app/ui.c`, plus `docs/MANUAL.md`.
+- Remove the Native Sequencer's per-drum-voice `LENGTH` and `RATE` controls together with native pattern-step playback/editing as part of the already-approved Native Sequencer retirement.
+- Do **not** recreate these controls as Grids parameters or add generic replacement Length/Rate controls. Grids A/B determine their own generated trigger structure and density according to the original Grids algorithm and exposed source controls.
+- Grids A remains assigned to TR-909; Grids B remains assigned to TR-808. Their own generator controls are exposed on the new generator page under **ARP**.
+- The shared Marbles engine continues to generate two independent event streams for Open303 A/B. Its original generator controls and timing semantics are to be preserved and mapped on that same ARP generator page.
+- The Master Clock remains the global timing reference/service (BPM, Swing, Start/Stop/Reset, Tap Tempo and any external MIDI clock path that is actually supported and validated). It does not reintroduce per-voice Native Sequencer Length/Rate controls.
+- Preserve the existing ALGORITHM part selection, black-key 909/808 voice selection, drum sound EDIT pages, KIT access, navigation and established encoder/button interactions. Removing native step editing must not remove the ability to select and edit an individual drum sound.
+- Keep the existing SEQ UI area and its established navigation/interactions intact as previously specified; do not move generator controls there. The new generator page belongs under ARP, without changing existing ARP functions or their controls.
 
-### Verified distinction: drum voice selection vs SEQ parameters
+### Dependency and implementation implications
 
-- `ALGORITHM` selects the part (909, 808, 303A, 303B, BREAK).
-- On drum-part screens, the 11 black keys select the individual drum voice/track (909: BD, SD, LT, MT, HT, RS, CP, CH, OH, CR, RD; 808 uses its own corresponding voice set). The selected voice is stored in `ui.sel[ui.part]`.
-- `SEQ` is contextual to the selected part. For 909 and 808, its current page is named `SEQUENCE` and exposes only the pattern-step `LENGTH` and `RATE` controls. White keys show/edit the selected voice's steps; the black keys continue to identify/select drum tracks.
-- The individual drum voice's synthesis parameters are on the part's sound/`EDIT` view, not the 909/808 `SEQ` parameter page. The code's `track_page()` identifies those sound pages as the selected track's own sound controls; the `KIT` page is separate.
-- Therefore it is accurate to say SEQ participates in the selected-voice workflow, but it is not itself the main 909/808 sound-parameter editor. The workflow spans part selection, black-key voice selection, SEQ step controls and EDIT sound controls.
+- The earlier X0X SEQ inspection's open question about mapping `LENGTH`/`RATE` to generator clock/stream configuration is now resolved: **no mapping; these are retired native-sequencer controls**.
+- White-key native step display/edit behavior is also sequencer-specific and is removed with native pattern-step editing; black-key voice selection and sound-edit workflows remain.
+- During dependency mapping, identify and remove all consumers/state/serialization/tests specific to drum pattern length, rate and step editing. Do not remove unrelated voice selection, sound parameters, kit behavior, live audition or reusable input handling.
+- Do not implement firmware changes yet. Complete dependency closure, project-data migration analysis, UI mapping, source/license audit and BSP/resource gates before firmware implementation, as already required by the project phase gates.
 
-### Architecture/UI implication
+### Status
 
-- Preserve the existing ALGORITHM part selection, black-key drum-voice selection, and existing page/encoder interaction conventions.
-- The generator page placement remains **ARP**, as the user specified; do not put Grids/Marbles controls on SEQ.
-- The exact fate of the SEQ page's native pattern LENGTH/RATE and white-key step-editing functions must be reconciled with the confirmed removal of Native Sequencer playback. Do not silently delete or repurpose these controls: determine which controls remain meaningful for generator clock/stream configuration and present a concrete mapping for review before UI implementation.
-- No UI or firmware source was modified. This is source inspection only; no build or hardware test was run.
+- Generator-owned rhythm structure/density/timing: **user-confirmed**.
+- Native drum `LENGTH`/`RATE` and native step editing: **confirmed for retirement with Native Sequencer**.
+- Generator page placement under ARP and preservation of existing interactions: **user-confirmed**.
+- This is a product/architecture decision recorded in the plan, not evidence of code changes. No firmware source was changed, no build was run and no hardware test was performed. All changes remain on branch `808`.
