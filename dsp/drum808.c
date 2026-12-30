@@ -233,9 +233,9 @@ static float d8_fraction_from_i32(float x, int32_t n)
     exp = (u >> 23) & 0xffu;
     if (exp < 126u)
         return x; /* |x| < 0.5, hence n == 0. */
-    shift = 23u - (exp - 127u);
-    if ((int32_t)shift <= 0)
+    if (exp >= 150u)
         return 0.0f; /* x is already an integer. */
+    shift = 150u - exp;
     sig = 0x800000u | (u & 0x7fffffu);
     rem = sig & ((1u << shift) - 1u);
     if (rem == 0u)
