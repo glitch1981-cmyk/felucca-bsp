@@ -139,11 +139,16 @@ new_pulse = '''static uint32_t grids_hit_velocity(uint8_t state, uint32_t part)
 static void grids_clock_pulse(void)
 {
     uint32_t step = grids_step(&grids_state);
-    /* Keep the original phase running while OFF, but never fire the 808. */
-    if (grids_param[7])
-        (void)fm1_808_grids_clock_pulse(&fm1_808_grids, &fm1_808);
-    else
-        (void)grids_tick(&grids_state, 1u);
+    uint8_t state = grids_tick(&grids_state, 1u);
+    static const uint8_t lane[3] = {0u, 1u, 3u};
+    uint32_t i;
+    {
+        track_t *target = &trk[grids_target_index()];
+        if (grids_param[7])
+            for (i = 0; i < 3u; i++)
+                if (state & (1u << i))
+                    trk_note_on(target, DRUM_LANE_NOTE[lane[i]], grids_hit_velocity(state, i));
+    }
     /* Use the step before TickClock advances it: the interval after the
      * third pulse still completes the current step's swung duration. */
     grids_phase_to_next = grids_pulse_interval(step);
