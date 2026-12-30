@@ -82,6 +82,22 @@ jobs:
         working-directory: app
         run: ./build.sh
 
+      - name: Capture target object diagnostics
+        if: always()
+        run: |
+          mkdir -p app/build/diagnostics
+          OBJDUMP="$HOME/.jieli/toolchain/common/bin/objdump"
+          NM="$HOME/.jieli/toolchain/common/bin/nm"
+          if [ -f app/build/felucca.o ] && [ -x "$OBJDUMP" ]; then
+            "$OBJDUMP" -dr app/build/felucca.o > app/build/diagnostics/felucca.o.dis
+          fi
+          if [ -f app/build/felucca.o ] && [ -x "$NM" ]; then
+            "$NM" -u app/build/felucca.o > app/build/diagnostics/felucca.o.undefined.txt
+          fi
+          for f in app/build/felucca.ll app/build/felucca_size.ll app/build/felucca.o; do
+            if [ -f "$f" ]; then cp "$f" app/build/diagnostics/; fi
+          done
+
       - name: Run Felucca host regression suite
         working-directory: app
         run: tests/run_tests.sh
@@ -96,3 +112,11 @@ jobs:
             app/build/felucca.fwsc
             app/build/felucca.bin
             app/build/loader/ota.bin
+
+      - name: Upload target diagnostics (including failed builds)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fm1-808-grids-diagnostics-${{ github.sha }}
+          if-no-files-found: warn
+          path: app/build/diagnostics/*
