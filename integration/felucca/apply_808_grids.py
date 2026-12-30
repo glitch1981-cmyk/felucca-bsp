@@ -34,6 +34,13 @@ patch(
     '#include "voice.c"\n#include "slicer.c"',
     '#include "voice.c"\n'
     '#include "../bsp/dsp/drum808.c"\n'
+    '/* Keep 8W8 parameter-table macros out of Felucca\'s unity translation unit. */\n'
+    '#undef PP\n'
+    '#undef P_DRIVE\n'
+    '#undef P_DIST\n'
+    '#undef P_REV\n'
+    '#undef P_DLY\n'
+    '#undef TRK\n'
     '#include "../bsp/dsp/fm1_808_track.c"\n'
     '#include "../bsp/dsp/fm1_808_audio.c"\n'
     '#include "slicer.c"',
