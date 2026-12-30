@@ -143,6 +143,28 @@ static const d8ff_t k_ifact[12] = {
     {2.505210794e-08f, 4.417623045e-16f}};
 static const d8ff_t k_ln2 = {6.931471825e-01f, -1.904654212e-09f};
 
+/* Round a positive float-float value without a hardware/soft-float add.
+ * hi is normal and lo is the non-overlapping residual produced by ff_* above.
+ * Compare |lo| with half an ulp; ties go to the even significand. */
+static uint32_t d8ff_round_bits(d8ff_t v)
+{
+    fm_bits_t hi, lo;
+    uint32_t half_ulp, lo_mag;
+    hi.f = v.hi;
+    lo.f = v.lo;
+    lo_mag = lo.u & 0x7fffffffu;
+    if (lo_mag == 0u)
+        return hi.u;
+    half_ulp = ((hi.u & 0x7f800000u) - (24u << 23));
+    if (lo_mag > half_ulp || (lo_mag == half_ulp && (hi.u & 1u))) {
+        if (lo.u & 0x80000000u)
+            hi.u--;
+        else
+            hi.u++;
+    }
+    return hi.u;
+}
+
 /* 2^x, correctly rounded but for ties within ~1e-12: Taylor series of e^(f ln2)
  * in float-float. Set time only (~400 flops). */
 static float d8_exp2_cr(float x)
@@ -167,10 +189,14 @@ static float d8_exp2_cr(float x)
     s = k_ifact[11];
     for (k = 10; k >= 0; k--)
         s = ff_add(ff_mul(s, r), k_ifact[k]);
-    b.f = s.hi + s.lo;
+    b.u = d8ff_round_bits(s);
     b.i += (int32_t)n << 23;
     return b.f;
 }
+
+#ifdef D8_TEST_MATH
+float d8_test_exp2_cr(float x) { return d8_exp2_cr(x); }
+#endif
 
 /* b^t for b > 0 (pot curves, set time) */
 static float d8_pow(float b, float t) { return d8_exp2_cr(t * fm_log2f(b)); }
