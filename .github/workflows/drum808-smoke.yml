@@ -17,3 +17,5 @@ jobs:
         run: sh tests/run_fm1_808_track_test.sh
       - name: Build and run Felucca Q15 mixer bridge test
         run: sh tests/run_fm1_808_audio_test.sh
+      - name: Build and run 808 + GRIDS trigger integration test
+        run: sh tests/run_fm1_808_grids_test.sh
