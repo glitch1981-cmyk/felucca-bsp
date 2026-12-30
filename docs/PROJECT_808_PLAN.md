@@ -143,3 +143,22 @@ Status remains **В работе**; this is a source/documentation audit, not a 
 3. Verify the build toolchain and SDK availability in the actual build environment, then build the untouched BSP hardware test only when the target toolchain is available. Record the result; do not claim a build based on script inspection.
 4. Define a target audio profiling fixture that measures worst-case render time for increasing block sizes and reports late refills/underruns without disturbing DMA.
 5. Keep phase 1 open until these items are resolved and the resulting memory/audio budget is written down.
+
+
+### Phase 1 audit — memory and build details (continued)
+
+- The example linker script declares XIP `0x02000120..0x0208FFDC` (length `0x8DFBC`), RAMTEXT `0x01C00000..0x01C06000` (24 KiB), and a 96 KiB general RAM region beginning at `0x01C08000`. It also declares a NOINIT window `0x01C7C000..0x01C7FD50`.
+- The script places guarded user/supervisor stacks at fixed addresses around `0x01C74000..0x01C7C000`; these are explicit symbols, not ordinary linker-allocated .bss. The audio DMA validator permits the broader ordinary SRAM interval `0x01C00000..0x01C7FD50`, but that is only a range check, **not an allocator**. It does not prevent overlap with RAMTEXT, .data/.bss, stacks, NOINIT or other runtime reservations.
+- Therefore the instrument must have an explicit SRAM map and allocator plan before choosing a DMA buffer or engine arenas. We must not treat the 96 KiB linker RAM region as the total physical SRAM, nor treat the DMA validator's broad interval as all free memory. Resolve all reserved/usable regions from the boot/runtime memory contract and confirm with a real link map.
+- `examples/hwtest/build.sh` is a destructive-to-output-directory script for its own `examples/hwtest/build/` artifacts (it removes that directory); it is not a firmware build for the 808 instrument. It uses the JieLi pi32v2 Clang/ld/objcopy and emits safe/experimental hardware-test binaries. No toolchain invocation or target build has been performed in this audit.
+- `tools/get_sdk.sh` fetches the pinned AC79NN SDK V1.2.1 revision `d179b4484759423312073f5fbb232501aa491047` from JieLi's Gitee repository and verifies several SDK blob hashes. This pins a reproducible SDK input; it does not itself install the matching compiler toolchain.
+- The current board HAL gives the audio engine no conversion layer: the application must render signed Q23 interleaved stereo, clip before writing, and keep DMA storage in ordinary SRAM. This means source engines should render into an internal float/fixed-point mix bus and use one explicitly tested final conversion/saturation stage; do not scatter format conversion across voices.
+
+### Hardware audit conclusions (provisional)
+
+- **USB MIDI:** BSP has a device mode and opt-in host mode. Device-mode MIDI clock/transport is present in source; host mode is not physically qualified. It can be investigated as a potential external sync/control path, not yet specified as release-ready.
+- **TRS/DIN MIDI:** no board-level TRS/DIN MIDI port or UART-MIDI path has been identified in the FM-1 BSP. The documented PB5 jack signal is headphone insertion detect only. A dedicated external interface/add-on and pinout evidence would be required.
+- **Audio:** one fixed 44.1-kHz-family hardware path, physically ~44.118 kHz on the documented clock. No exact 44.1/48-kHz contract. The application owns buffering and real-time deadlines.
+- **Memory:** exact free SRAM remains unresolved; phase 1 stays open.
+- **Build:** expected compiler/SDK versions are pinned/documented, but actual toolchain presence and successful target compilation remain unverified.
+
