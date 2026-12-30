@@ -92,10 +92,13 @@ A reproducible application-layer overlay now lives in `integration/felucca/apply
 
 - Adds the 8W8 DSP, track wrapper and Q15 mixer bridge to the Felucca unity build.
 - Replaces the application copy of the Grids core/resources with the BSP-owned, regression-tested copy.
-- Routes the existing independent Grids clock pulse path through `fm1_808_grids_clock_pulse()`, preserving the app's global BPM/MIDI Clock phase and swing scheduler.
+- Routes enabled Grids pulses through `fm1_808_grids_clock_pulse()`. While GRIDS is OFF, the original Grids core still advances on every clock pulse but no 808 trigger is emitted; global BPM/MIDI Clock phase and swing scheduling remain unchanged.
 - Mixes the 8W8 stereo output and its reverb/delay sends into Felucca's existing buses before shared FX and master processing.
 - Initializes the 808 state before ALNK0 audio starts.
 
 The build workflow `.github/workflows/felucca-808-grids-build.yml` checks out pinned application and engine revisions, substitutes this working BSP branch for the app's older BSP submodule pin, applies the overlay, runs host tests, and attempts a complete FM-1 build with a `.fwsc` artifact.
 
 This is an integration path, not a verified build result. The overlay has been committed but has not yet been executed by a full Felucca target build. The 808 parameter editor/UI, full 11-channel control surface, target ISR/stack/Flash budget, and physical FM-1 validation remain open gates.
+
+
+The overlay's OFF path was corrected on 2026-12-30 to preserve the original clock phase without sounding the 808 while the generator is disabled. The integrated build workflow now also watches `tests/**` and this integration status document. No workflow execution or `.fwsc` artifact has yet been confirmed for these latest commits.
